@@ -46,30 +46,204 @@
     
     <style>
         body { font-family: 'Figtree', sans-serif; }
-    </style>
-</head>
-<body class="bg-gradient-to-br from-docebo-lightBlue via-docebo-lightLavender to-docebo-lightPink font-body min-h-screen flex items-center justify-center p-4">
 
-    <div class="max-w-xl w-full bg-white rounded-2xl shadow-xl overflow-hidden border border-docebo-stone my-8">
+        /* ---- Wrapper customizer ---- */
+        .cfg-input { width: 100%; border: 1px solid #E6DACB; border-radius: 8px; padding: 8px 10px; font-size: 14px; color: #2A2923; background: #fff; }
+        .cfg-input:focus { outline: none; border-color: #7E2EE9; box-shadow: 0 0 0 3px rgba(126, 46, 233, 0.15); }
+        .cfg-input.is-invalid { border-color: #FF5DD8; }
+        .cfg-label { display: block; font-size: 12px; font-weight: 600; color: #06065D; margin-bottom: 4px; }
+        .cfg-hint { font-size: 12px; color: #64748b; margin-top: 4px; }
+        .cfg-color-row { display: flex; align-items: center; gap: 8px; }
+        .cfg-color-row input[type="color"] { width: 36px; height: 36px; padding: 2px; border: 1px solid #E6DACB; border-radius: 8px; background: #fff; cursor: pointer; flex-shrink: 0; }
+        .cfg-color-row input[type="text"] { font-family: 'Google Sans Code', monospace; text-transform: uppercase; min-width: 0; }
+        .cfg-group-title { font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: #7E2EE9; margin: 4px 0 10px; }
+
+        .cfg-section { border-top: 1px solid #E6DACB; }
+        .cfg-section:first-of-type { border-top: none; }
+        .cfg-section > summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 12px 16px; cursor: pointer; background: #FFFFFF; transition: background-color 0.2s; }
+        .cfg-section > summary::-webkit-details-marker { display: none; }
+        .cfg-section > summary:hover { background: #FAF6FF; }
+        .cfg-section > summary:focus-visible { outline: 2px solid #7E2EE9; outline-offset: -2px; }
+        .cfg-section .cfg-chevron { transition: transform 0.2s; flex-shrink: 0; }
+        .cfg-section[data-expanded="true"] .cfg-chevron { transform: rotate(180deg); }
+        .cfg-section[data-expanded="true"] > summary { background: #EFE5FD; box-shadow: inset 4px 0 0 #7E2EE9; border-bottom: 1px solid #E6DACB; position: sticky; top: 0; z-index: 2; }
+        .cfg-section:last-of-type { border-bottom: 1px solid #E6DACB; }
+        .cfg-body { background: #F6F5F2; }
+        .cfg-body { padding: 4px 16px 16px; }
+        .cfg-anim { overflow: hidden; }
+        .cfg-section .cfg-chevron { transition: transform 0.25s ease; }
+
+        /* Custom select arrow with proper spacing from the edge */
+        select.cfg-input {
+            -webkit-appearance: none; -moz-appearance: none; appearance: none;
+            padding-right: 38px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; cursor: pointer;
+            background-color: #fff;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237E2EE9' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat; background-position: right 12px center; background-size: 16px 16px;
+        }
+
+        /* Preview progression */
+        .cfg-flow { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; }
+        .cfg-flow-arrow { color: #A8A29E; flex-shrink: 0; }
+        .cfg-flow-label { font-size: 11px; font-weight: 600; color: #64748b; margin-right: 4px; }
+
+        /* Look & Feel locked until a file is uploaded */
+        #wrapperPanel { position: relative; }
+        #lfContent { transition: opacity 0.3s, filter 0.3s; }
+        #wrapperPanel[data-locked="true"] #lfContent { opacity: 0.45; filter: grayscale(1); user-select: none; }
+        #lfLock { display: none; }
+        #wrapperPanel[data-locked="true"] #lfLock { display: flex; }
+
+        /* Guided tour */
+        .tour-root { position: fixed; inset: 0; z-index: 2147483000; }
+        .tour-blocker { position: absolute; inset: 0; }
+        .tour-spot { position: fixed; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(6, 6, 93, 0.6); outline: 3px solid #FF5DD8; outline-offset: 2px; transition: top 0.3s ease, left 0.3s ease, width 0.3s ease, height 0.3s ease; pointer-events: none; }
+        .tour-pop { position: fixed; width: 330px; max-width: calc(100vw - 32px); background: #fff; color: #2A2923; border-radius: 14px; box-shadow: 0 20px 40px rgba(0,0,0,0.25); padding: 18px 18px 14px; transition: top 0.3s ease, left 0.3s ease; }
+        .tour-pop:focus { outline: none; }
+        .tour-dots { display: flex; gap: 5px; }
+        .tour-dot { width: 7px; height: 7px; border-radius: 999px; background: #E6DACB; }
+        .tour-dot[data-active="true"] { background: #7E2EE9; width: 18px; }
+        .cfg-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 999px; border: 1px solid rgba(0,0,0,0.15); vertical-align: -1px; margin-right: 3px; }
+
+        .cfg-choice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid #E6DACB; border-radius: 10px; background: #fff; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+        .cfg-choice:hover { border-color: #7E2EE9; }
+        .cfg-choice:has(input:checked) { border-color: #7E2EE9; background: rgba(126, 46, 233, 0.06); }
+        .cfg-choice input { margin-top: 3px; }
+
+        .cfg-chip { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid #E6DACB; background: #fff; color: #06065D; cursor: pointer; transition: all 0.2s; }
+        .cfg-chip:hover { border-color: #7E2EE9; }
+        .cfg-chip[aria-pressed="true"] { background: #06065D; border-color: #06065D; color: #fff; }
+
+        .scw-measuring, .scw-measuring * { transition: none !important; }
+        .scw-preview { --scw-pos: absolute; --scw-box-w: 250px; position: relative; overflow: hidden; isolation: isolate; }
+        .scw-preview-doc { padding: 26px 22px; }
+        /* Real document teaser behind the wrapper preview (scaled to 75%) */
+        .scw-preview-frame { position: absolute; top: 0; left: 0; width: 133.334%; height: 133.334%; transform: scale(0.75); transform-origin: 0 0; border: 0; background: #fff; pointer-events: none; }
+
+        /* "Find in preview" buttons and highlight rings */
+        /* Delivery: Download vs Upload */
+        .delivery-opt { padding: 8px 10px; border-radius: 9px; font-size: 13px; font-weight: 600; color: #06065D; background: transparent; border: none; cursor: pointer; transition: background-color 0.2s, color 0.2s, box-shadow 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+        .delivery-opt:hover { color: #7E2EE9; }
+        .delivery-opt[aria-checked="true"] { background: #fff; color: #7E2EE9; box-shadow: 0 1px 3px rgba(6, 6, 93, 0.14); }
+        .delivery-opt:focus-visible { outline: 2px solid #7E2EE9; outline-offset: 1px; }
+        .reveal { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.3s ease; }
+        .reveal[data-open="true"] { grid-template-rows: 1fr; }
+        .reveal > .reveal-inner { overflow: hidden; min-height: 0; }
+        .up-step { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #78716C; padding: 3px 0; }
+        .up-step[data-status="active"] { color: #06065D; font-weight: 600; }
+        .up-step[data-status="done"] { color: #06065D; }
+        .up-step[data-status="error"] { color: #B4235A; font-weight: 600; }
+        .up-ico { width: 18px; height: 18px; flex-shrink: 0; border-radius: 999px; border: 2px solid #E6DACB; display: inline-flex; align-items: center; justify-content: center; }
+        .up-step[data-status="active"] .up-ico { border-color: #E6DACB; border-top-color: #7E2EE9; animation: up-spin 0.8s linear infinite; }
+        .up-step[data-status="done"] .up-ico { border-color: #54FA77; background: #54FA77; }
+        .up-step[data-status="error"] .up-ico { border-color: #FF5DD8; background: #FF5DD8; }
+        .up-step[data-status="done"] .up-ico::after { content: ''; width: 8px; height: 4px; border-left: 2px solid #06065D; border-bottom: 2px solid #06065D; transform: translateY(-1px) rotate(-45deg); }
+        .up-step[data-status="error"] .up-ico::after { content: '!'; color: #fff; font-size: 11px; font-weight: 800; line-height: 1; }
+        @keyframes up-spin { to { transform: rotate(360deg); } }
+        @media (prefers-reduced-motion: reduce) { .reveal { transition: none; } .up-step[data-status="active"] .up-ico { animation-duration: 2.4s; } }
+        .cfg-has-find { display: flex; align-items: center; gap: 4px; }
+        .cfg-has-find > .cfg-find-text { min-width: 0; }
+        .cfg-find { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 18px; height: 18px; margin: -2px 0; padding: 0; vertical-align: middle; border: none; border-radius: 999px; background: transparent; color: #A8A29E; cursor: pointer; transition: color 0.15s, background-color 0.15s; }
+        .cfg-find:hover, .cfg-find:focus-visible { color: #7E2EE9; background: rgba(126, 46, 233, 0.12); outline: none; }
+        .cfg-find svg { width: 13px; height: 13px; }
+        /* Each highlight is ONE animation (fade in → pulse → fade out) that holds its final frame,
+           so nothing snaps back when it ends. Elements are removed after it finishes. */
+        .cfg-find-ring, .cfg-find-band, .cfg-find-arrow, .cfg-find-note { position: absolute; z-index: 2147483000; pointer-events: none; opacity: 0; animation-duration: 2.6s; animation-fill-mode: forwards; animation-timing-function: ease-in-out; }
+        .cfg-find-ring { box-sizing: border-box; border: 2px solid #FF5DD8; border-radius: 10px; animation-name: find-ring; }
+        .cfg-find-band { background: rgba(255, 93, 216, 0.4); animation-name: find-band; }
+        .cfg-find-arrow { width: 22px; height: 22px; margin-left: -11px; color: #FF5DD8; animation-name: find-arrow; filter: drop-shadow(0 2px 3px rgba(6, 6, 93, 0.25)); }
+        .cfg-find-arrow svg { display: block; width: 100%; height: 100%; }
+        .cfg-find-note { top: 14px; left: 50%; transform: translateX(-50%); background: #06065D; color: #fff; font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 999px; white-space: nowrap; animation-name: find-fade; }
+        @keyframes find-ring {
+            0%   { opacity: 0; box-shadow: 0 0 0 0 rgba(255, 93, 216, 0); }
+            8%   { opacity: 1; box-shadow: 0 0 0 0 rgba(255, 93, 216, 0.55); }
+            30%  { box-shadow: 0 0 0 9px rgba(255, 93, 216, 0); }
+            31%  { box-shadow: 0 0 0 0 rgba(255, 93, 216, 0.55); }
+            55%  { box-shadow: 0 0 0 9px rgba(255, 93, 216, 0); }
+            80%  { opacity: 1; box-shadow: 0 0 0 0 rgba(255, 93, 216, 0); }
+            100% { opacity: 0; box-shadow: 0 0 0 0 rgba(255, 93, 216, 0); }
+        }
+        @keyframes find-band {
+            0%   { opacity: 0; box-shadow: 0 0 0 1px rgba(255, 93, 216, 0), 0 0 0 rgba(255, 93, 216, 0); }
+            10%  { opacity: 1; box-shadow: 0 0 0 1px #FF5DD8, 0 2px 6px rgba(255, 93, 216, 0.35); }
+            30%  { box-shadow: 0 0 0 1px #FF5DD8, 0 6px 16px rgba(255, 93, 216, 0.7); }
+            50%  { box-shadow: 0 0 0 1px #FF5DD8, 0 2px 6px rgba(255, 93, 216, 0.35); }
+            70%  { opacity: 1; box-shadow: 0 0 0 1px #FF5DD8, 0 6px 16px rgba(255, 93, 216, 0.7); }
+            100% { opacity: 0; box-shadow: 0 0 0 1px rgba(255, 93, 216, 0), 0 2px 6px rgba(255, 93, 216, 0); }
+        }
+        @keyframes find-arrow {
+            0%   { opacity: 0; transform: translateY(8px); }
+            10%  { opacity: 1; transform: translateY(0); }
+            30%  { transform: translateY(4px); }
+            50%  { transform: translateY(0); }
+            70%  { opacity: 1; transform: translateY(4px); }
+            100% { opacity: 0; transform: translateY(0); }
+        }
+        @keyframes find-fade { 0% { opacity: 0; } 10% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+        .scw-preview-line { height: 8px; border-radius: 4px; background: #E9E5DE; margin-bottom: 10px; }
+
+        /* Drop zone success state */
+        @keyframes drop-pop { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+        .drop-pop { animation: drop-pop 0.35s ease-out; }
+        #dropZone[data-loaded="true"] { border-style: solid; border-color: #54FA77; background: #EFFFF2; }
+        #dropZone[data-loaded="true"]:hover { border-color: #7E2EE9; background: rgba(126, 46, 233, 0.06); }
+        #dropZone[data-dragging="true"] { border-color: #7E2EE9; border-style: dashed; background: rgba(126, 46, 233, 0.1); }
+
+        /* Side panel scrolling area */
+        .cfg-scroll { scrollbar-width: thin; scrollbar-color: #E6DACB transparent; }
+
+        @media (prefers-reduced-motion: reduce) {
+            .cfg-section .cfg-chevron, .cfg-choice, .cfg-chip, #lfContent, .tour-spot, .tour-pop { transition: none; }
+            .drop-pop { animation: none; }
+            .cfg-find-ring, .cfg-find-band, .cfg-find-arrow { animation-name: find-fade; }
+            .cfg-find-ring { box-shadow: 0 0 0 4px rgba(255, 93, 216, 0.3); }
+        }
+    </style>
+    <!-- Wrapper preview styles are generated here at runtime -->
+    <style id="scwPreviewStyles"></style>
+</head>
+<body class="bg-gradient-to-br from-docebo-lightBlue via-docebo-lightLavender to-docebo-lightPink font-body min-h-screen px-4 pt-4 pb-16 lg:px-8 lg:pt-8 lg:pb-24">
+
+  <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)] gap-6 items-start">
+
+    <!-- LEFT: Converter steps -->
+    <div class="w-full bg-white rounded-2xl shadow-xl overflow-hidden border border-docebo-stone">
         
         <!-- Header -->
-        <div class="bg-docebo-navy p-6 text-white text-center border-b-4 border-docebo-pink">
+        <div id="appHeader" class="bg-docebo-navy p-6 text-white text-center border-b-4 border-docebo-pink">
             <h1 class="text-2xl font-bold tracking-tight font-title">Google Doc to SCORM Converter</h1>
             <p class="text-docebo-stone mt-2 text-sm font-body">Convert a Google doc or HTML page into a Docebo-ready SCORM package.</p>
+            <button id="tourBtn" type="button" class="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-white border border-white/40 hover:bg-white/10 hover:border-white rounded-full px-3.5 py-1.5 transition-colors">
+                <svg class="w-3.5 h-3.5" aria-hidden="true" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                Take a quick tour
+            </button>
         </div>
 
         <div class="p-8">
-            <!-- Drag and Drop Zone -->
-            <label id="dropZone" class="flex flex-col items-center justify-center w-full h-44 border-2 border-docebo-stone border-dashed rounded-xl cursor-pointer bg-docebo-bg hover:bg-docebo-violet/10 hover:border-docebo-violet transition-colors duration-200 ease-in-out group">
-                <div class="flex flex-col items-center justify-center pt-5 pb-6">
+            <!-- Drag and Drop Zone (also shows the upload confirmation) -->
+            <label id="dropZone" data-loaded="false" class="flex flex-col items-center justify-center w-full min-h-44 border-2 border-docebo-stone border-dashed rounded-xl cursor-pointer bg-docebo-bg hover:bg-docebo-violet/10 hover:border-docebo-violet transition-colors duration-200 ease-in-out group">
+                <!-- Empty state -->
+                <div id="dropEmpty" class="flex flex-col items-center justify-center pt-5 pb-6 px-4 text-center">
                     <svg class="w-10 h-10 mb-4 text-slate-400 group-hover:text-docebo-violet transition-colors" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 16">
                         <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 13h3a3 3 0 0 0 0-6h-.025A5.56 5.56 0 0 0 16 6.5 5.5 5.5 0 0 0 5.207 5.021C5.137 5.017 5.071 5 5 5a4 4 0 0 0 0 8h2.167M10 15V6m0 0L8 8m2-2 2 2"/>
                     </svg>
                     <p class="mb-2 text-sm text-docebo-black"><span class="font-semibold text-docebo-violet">Click to upload</span> or drag and drop</p>
                     <p class="text-xs text-slate-500">Google Docs Web Page Export (.zip) or Single File (.html)</p>
                 </div>
+                <!-- Loaded state -->
+                <div id="dropLoaded" class="hidden flex-col items-center justify-center py-5 px-6 text-center w-full" role="status" aria-live="polite">
+                    <div id="dropCheck" class="w-12 h-12 mb-3 rounded-full bg-docebo-green flex items-center justify-center shadow-sm">
+                        <svg class="w-6 h-6 text-docebo-navy" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                    </div>
+                    <p class="text-sm font-semibold text-docebo-navy">File uploaded successfully</p>
+                    <p id="dropFileName" class="text-sm text-docebo-black mt-1 break-all max-w-full"></p>
+                    <p id="dropFileMeta" class="text-xs text-slate-500 mt-0.5"></p>
+                    <p class="text-xs font-semibold text-docebo-violet mt-3">Click or drop a different file to replace it</p>
+                </div>
                 <input id="fileInput" type="file" accept=".zip,.html,.htm" class="hidden" />
             </label>
+
+            <div id="errorContainer" class="mt-4 hidden p-4 text-sm text-white rounded-lg bg-docebo-pink border border-red-200" role="alert"></div>
 
             <!-- Output Format Selector (Radio Buttons) -->
             <div id="formatContainer" class="mt-6 mb-4">
@@ -94,7 +268,7 @@
             </div>
 
             <!-- Attestation Options -->
-            <div class="mb-6 flex items-center">
+            <div id="attestationRow" class="mb-6 flex items-center">
                 <input id="attestationToggle" type="checkbox" class="w-4 h-4 text-docebo-violet bg-white border-docebo-stone rounded focus:ring-docebo-violet focus:ring-2 cursor-pointer accent-docebo-violet">
                 <label for="attestationToggle" class="ml-2 text-sm font-semibold text-docebo-navy cursor-pointer">Enable Learner Attestation</label>
                 
@@ -110,26 +284,65 @@
                 </div>
             </div>
 
-            <!-- Status & Action Area -->
-            <div id="statusContainer" class="mt-6 hidden">
-                <div class="flex items-center p-4 mb-4 text-sm text-green-900 rounded-lg bg-green-50 border border-docebo-green" role="alert">
-                    <svg class="flex-shrink-0 inline w-4 h-4 me-3 text-docebo-green" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
-                        <path d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5Zm3.707 8.207-4 4a1 1 0 0 1-1.414 0l-2-2a1 1 0 0 1 1.414-1.414L9 10.586l3.293-3.293a1 1 0 0 1 1.414 1.414Z"/>
-                    </svg>
-                    <div>
-                        <span class="font-semibold">File loaded successfully:</span> <span id="fileNameDisplay"></span>
+            <!-- Generate -->
+            <div id="generateArea" class="mt-2">
+                <span class="block text-sm font-semibold text-docebo-black mb-3 font-title tracking-wide" id="deliveryLabel">Get Your Package:</span>
+                <div id="deliveryToggle" role="radiogroup" aria-labelledby="deliveryLabel" class="grid grid-cols-2 gap-1 p-1 mb-4 bg-docebo-bg border border-docebo-stone rounded-xl">
+                    <button type="button" role="radio" aria-checked="true" data-delivery="download" class="delivery-opt">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>
+                        Download ZIP
+                    </button>
+                    <button type="button" role="radio" aria-checked="false" data-delivery="upload" class="delivery-opt">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 18a4 4 0 01-.6-7.96A5.5 5.5 0 0117 9a4 4 0 01.5 7.97M12 20v-8m0 0l-3 3m3-3l3 3"/></svg>
+                        Upload to Docebo
+                    </button>
+                </div>
+
+                <div id="uploadReveal" class="reveal" data-open="false">
+                    <div class="reveal-inner">
+                        <div id="uploadFields" class="space-y-3 pb-4" inert>
+                            <p class="text-xs text-slate-500 leading-relaxed">Sends the package straight to your platform's <strong>Central Repository</strong> as SCORM training material. The platform needs the <code class="text-[11px]">NEW-UPLOAD-FLOW-V2</code>, <code class="text-[11px]">TMREPO-NEW-API</code>, and <code class="text-[11px]">SCORM-UPLOAD-FLOW-V2</code> toggles turned on.</p>
+                            <div>
+                                <label class="cfg-label" for="upUrl">Platform URL</label>
+                                <input id="upUrl" type="url" inputmode="url" autocomplete="url" spellcheck="false" class="cfg-input" placeholder="https://yourplatform.docebosaas.com">
+                            </div>
+                            <div>
+                                <label class="cfg-label" for="upToken">Access token</label>
+                                <div class="relative">
+                                    <input id="upToken" type="password" autocomplete="off" spellcheck="false" class="cfg-input" style="padding-right:64px" placeholder="Paste a bearer token">
+                                    <button type="button" id="upTokenShow" class="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-semibold text-docebo-violet hover:text-docebo-navy px-2 py-1" aria-pressed="false">Show</button>
+                                </div>
+                                <p class="cfg-hint">Use a token from a user who can manage the Central Repository. It's only used for this upload and is never saved. <a class="text-docebo-violet underline" href="https://developer.docebo.com/docs/apis-authentication" target="_blank" rel="noopener">How to get a token</a></p>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div class="sm:col-span-2">
+                                    <label class="cfg-label" for="upName">Training material name</label>
+                                    <input id="upName" type="text" maxlength="255" class="cfg-input" placeholder="My SCORM package">
+                                </div>
+                                <div>
+                                    <label class="cfg-label" for="upFolder">Folder ID</label>
+                                    <input id="upFolder" type="number" min="0" step="1" inputmode="numeric" class="cfg-input" placeholder="e.g. 1">
+                                </div>
+                            </div>
+                            <p class="cfg-hint">The platform URL and folder ID are remembered on this computer. The token is not.</p>
+                        </div>
                     </div>
                 </div>
-                
-                <button id="downloadBtn" class="w-full text-white bg-docebo-violet hover:bg-docebo-navy focus:ring-4 focus:ring-docebo-violet/50 font-medium rounded-lg font-title tracking-wide text-sm px-5 py-3.5 focus:outline-none transition-colors shadow-sm">
+
+                <button id="downloadBtn" disabled class="w-full text-white bg-docebo-violet hover:bg-docebo-navy focus:ring-4 focus:ring-docebo-violet/50 font-medium rounded-lg font-title tracking-wide text-sm px-5 py-3.5 focus:outline-none transition-colors shadow-sm disabled:bg-docebo-stone disabled:text-slate-500 disabled:hover:bg-docebo-stone disabled:cursor-not-allowed disabled:shadow-none">
                     Generate Package (ZIP)
                 </button>
+                <p id="generateHint" class="text-xs text-slate-500 text-center mt-2">Upload a file above to enable.</p>
+
+                <div id="uploadStatus" class="hidden mt-4 p-4 rounded-xl border border-docebo-stone bg-docebo-bg" aria-live="polite">
+                    <ol id="uploadSteps" class="space-y-1"></ol>
+                    <div id="uploadResult" class="hidden mt-3 text-sm"></div>
+                    <button type="button" id="uploadDownloadCopy" class="hidden mt-3 text-sm font-semibold text-docebo-violet hover:text-docebo-navy underline">Download a copy of the package</button>
+                </div>
             </div>
-            
-            <div id="errorContainer" class="mt-4 hidden p-4 text-sm text-white rounded-lg bg-docebo-pink border border-red-200"></div>
 
             <!-- Expandable Info Box -->
-            <details class="mt-6 bg-white border border-docebo-stone rounded-xl shadow-sm group">
+            <details id="howToZip" class="mt-6 bg-white border border-docebo-stone rounded-xl shadow-sm group">
                 <summary class="flex items-center justify-between p-4 font-semibold cursor-pointer text-docebo-navy font-body text-sm outline-none">
                     How to download a Google Doc as a ZIP
                     <svg class="w-5 h-5 text-docebo-violet group-open:rotate-180 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
@@ -147,6 +360,322 @@
         </div>
     </div>
 
+    <!-- RIGHT: Look & feel (sticky on wide screens; settings scroll under the preview) -->
+    <aside id="wrapperPanel" data-locked="true" class="w-full bg-white rounded-2xl shadow-xl overflow-hidden border border-docebo-stone flex flex-col lg:max-h-[calc(100vh-4rem)]">
+      <!-- Shown until a file is uploaded -->
+      <div id="lfLock" class="absolute inset-0 z-10 items-start justify-center pt-36 px-6">
+        <div class="bg-white rounded-xl shadow-lg border border-docebo-stone px-5 py-4 max-w-xs text-center" role="status">
+            <div class="mx-auto mb-2 w-10 h-10 rounded-full bg-docebo-lightLavender flex items-center justify-center">
+                <svg class="w-5 h-5 text-docebo-violet" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path stroke-linecap="round" d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            </div>
+            <p class="text-sm font-semibold text-docebo-navy">Upload a file first</p>
+            <p class="text-xs text-slate-500 mt-1">Once your document is loaded, you can customize how the SCORM wrapper looks here.</p>
+        </div>
+      </div>
+      <div id="lfContent" class="flex flex-col flex-1 min-h-0" inert>
+        <div class="bg-docebo-navy px-5 py-4 text-white border-b-4 border-docebo-pink flex items-start justify-between gap-3">
+            <div>
+                <h2 class="text-lg font-bold tracking-tight font-title">Look &amp; Feel</h2>
+                <p class="text-docebo-stone text-xs mt-1">Styles the progress bar, status box, and attestation footer added to your document.</p>
+            </div>
+            <button id="cfgResetBtn" type="button" class="text-xs font-semibold text-docebo-stone hover:text-white underline-offset-2 hover:underline transition-colors whitespace-nowrap mt-1">Reset to defaults</button>
+        </div>
+
+                <!-- PREVIEW (stays visible above the settings) -->
+                <div class="bg-white px-4 py-4 border-b border-docebo-stone">
+                    <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-3">
+                        <span class="cfg-group-title" style="margin:5px 0 0">Preview</span>
+                        <div id="previewStates" class="flex flex-col items-end gap-1.5 ml-auto" role="group" aria-label="Learner progression: choose a step to preview"></div>
+                    </div>
+                    <div id="wrapperPreview" class="scw-preview rounded-lg border border-docebo-stone bg-white" style="height:300px">
+                        <iframe id="previewDocFrame" class="scw-preview-frame hidden" sandbox="" tabindex="-1" aria-hidden="true" title="Document preview"></iframe>
+                        <div id="previewMockDoc" class="scw-preview-doc" aria-hidden="true">
+                            <div class="scw-preview-line" style="width:45%; height:12px; background:#D9D3C9"></div>
+                            <div class="scw-preview-line" style="width:92%"></div>
+                            <div class="scw-preview-line" style="width:86%"></div>
+                            <div class="scw-preview-line" style="width:90%"></div>
+                            <div class="scw-preview-line" style="width:60%"></div>
+                        </div>
+                        <div id="wrapperPreviewMount"></div>
+                    </div>
+                    <p class="cfg-hint">Click the buttons in the preview to walk through what the learner sees. Use <svg class="inline w-3 h-3 -mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path stroke-linecap="round" d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg> next to a setting to see where it applies.</p>
+                </div>
+
+        <div class="cfg-scroll flex-1 min-h-0 overflow-y-auto bg-docebo-bg pb-6">
+            <p class="text-xs text-slate-500 px-4 py-3 border-b border-docebo-stone bg-white" data-show-if="noAttestation">Turn on <strong class="text-docebo-navy">Enable Learner Attestation</strong> to customize the attestation statement and buttons.</p>
+                <!-- 1. THEME -->
+                <details class="cfg-section" data-cfg-section="theme">
+                    <summary>
+                        <div class="flex-1 min-w-0">
+                            <div class="text-sm font-semibold text-docebo-navy">Theme</div>
+                            <div class="text-xs text-slate-500 truncate" data-cfg-summary="theme"></div>
+                        </div>
+                        <svg class="cfg-chevron w-5 h-5 text-docebo-violet" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </summary>
+                    <div class="cfg-body space-y-4">
+                        <p class="cfg-hint mt-0">Shared by every wrapper element, so buttons, text, and accents stay consistent.</p>
+                        <div>
+                            <div class="cfg-group-title">Colors</div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div data-color-field="primary" data-label="Primary button"></div>
+                                <div data-color-field="primaryText" data-label="Primary button text"></div>
+                                <div data-color-field="success" data-label="Success (agreed/completed)"></div>
+                                <div data-color-field="successText" data-label="Success text"></div>
+                                <div data-color-field="accent" data-label="Accent (progress & footer border)"></div>
+                                <div data-color-field="text" data-label="Body text"></div>
+                                <div data-color-field="muted" data-label="Secondary text"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="cfg-group-title">Typography & shape</div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="cfg-label" for="cfg-bodyFont">Body font</label>
+                                    <select id="cfg-bodyFont" data-cfg-key="bodyFont" data-font-select class="cfg-input"></select>
+                                    <input data-cfg-key="customBodyFont" data-show-if="customBodyFont" type="text" class="cfg-input mt-2" placeholder="Google Font name, e.g. Nunito" maxlength="50" aria-label="Custom body font name">
+                                </div>
+                                <div>
+                                    <label class="cfg-label" for="cfg-buttonFont">Button font</label>
+                                    <select id="cfg-buttonFont" data-cfg-key="buttonFont" data-font-select class="cfg-input"></select>
+                                    <input data-cfg-key="customButtonFont" data-show-if="customButtonFont" type="text" class="cfg-input mt-2" placeholder="Google Font name, e.g. Nunito" maxlength="50" aria-label="Custom button font name">
+                                </div>
+                                <div>
+                                    <label class="cfg-label" for="cfg-buttonSize">Button text size: <span data-range-value="buttonSize"></span>px</label>
+                                    <input id="cfg-buttonSize" data-cfg-key="buttonSize" type="range" min="11" max="22" step="1" class="w-full accent-docebo-violet mt-2">
+                                </div>
+                                <div>
+                                    <label class="cfg-label" for="cfg-buttonRadius">Button corner radius: <span data-range-value="buttonRadius"></span>px</label>
+                                    <input id="cfg-buttonRadius" data-cfg-key="buttonRadius" type="range" min="0" max="32" step="1" class="w-full accent-docebo-violet mt-2">
+                                </div>
+                                <div>
+                                    <label class="cfg-label" for="cfg-radius">Status box corner radius: <span data-range-value="radius"></span>px</label>
+                                    <input id="cfg-radius" data-cfg-key="radius" type="range" min="0" max="24" step="1" class="w-full accent-docebo-violet mt-2">
+                                </div>
+                            </div>
+                            <div class="mt-3 space-y-2">
+                                <label class="flex items-center gap-2 text-sm text-docebo-navy cursor-pointer"><input data-cfg-key="buttonUppercase" type="checkbox" class="accent-docebo-violet"> Show all button text in caps</label>
+                                <label class="flex items-center gap-2 text-sm text-docebo-navy cursor-pointer"><input data-cfg-key="contentFont" type="checkbox" class="accent-docebo-violet"> Use the body font as the document's default font</label>
+                                <p class="cfg-hint" style="margin:-2px 0 0 24px">Applies to document text that doesn't already have a font set. Text formatted with a specific font in Google Docs keeps that font. The preview shows the result.</p>
+                            </div>
+                        </div>
+                    </div>
+                </details>
+
+                <!-- 2. ATTESTATION STATEMENT -->
+                <details class="cfg-section" data-cfg-section="statement" data-show-if="attestation">
+                    <summary>
+                        <div class="flex-1 min-w-0">
+                            <div class="text-sm font-semibold text-docebo-navy">Attestation statement</div>
+                            <div class="text-xs text-slate-500 truncate" data-cfg-summary="statement"></div>
+                        </div>
+                        <svg class="cfg-chevron w-5 h-5 text-docebo-violet" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </summary>
+                    <div class="cfg-body space-y-3">
+                        <div>
+                            <label class="cfg-label" for="cfg-label">Lead-in label (bold, optional)</label>
+                            <input id="cfg-label" data-cfg-key="label" type="text" class="cfg-input" maxlength="60">
+                        </div>
+                        <div>
+                            <label class="cfg-label" for="cfg-message">Statement</label>
+                            <textarea id="cfg-message" data-cfg-key="message" rows="3" class="cfg-input" maxlength="600"></textarea>
+                            <p class="cfg-hint">Line breaks are kept. <span data-char-count="message"></span>/600 characters</p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="cfg-label" for="cfg-statementSize">Statement size: <span data-range-value="statementSize"></span>px</label>
+                                <input id="cfg-statementSize" data-cfg-key="statementSize" type="range" min="12" max="28" step="1" class="w-full accent-docebo-violet mt-2">
+                            </div>
+                            <div data-color-field="labelColor" data-label="Lead-in label color"></div>
+                        </div>
+                        <div>
+                            <span class="cfg-label" data-find="bgStyle">Footer background</span>
+                            <div class="flex gap-4 text-sm text-docebo-navy mb-2">
+                                <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="cfg-bgStyle" data-cfg-key="bgStyle" value="gradient" class="accent-docebo-violet"> Gradient</label>
+                                <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="cfg-bgStyle" data-cfg-key="bgStyle" value="solid" class="accent-docebo-violet"> Solid</label>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div data-color-field="bgColor1" data-label="Start / solid color"></div>
+                                <div data-color-field="bgColor2" data-label="Middle" data-show-if="gradient"></div>
+                                <div data-color-field="bgColor3" data-label="End" data-show-if="gradient"></div>
+                            </div>
+                        </div>
+                        <p class="cfg-hint">Statement text uses the Theme body font and body text color.</p>
+                    </div>
+                </details>
+
+                <!-- 3. ATTESTATION BUTTONS & COMPLETION -->
+                <details class="cfg-section" data-cfg-section="buttons" data-show-if="attestation">
+                    <summary>
+                        <div class="flex-1 min-w-0">
+                            <div class="text-sm font-semibold text-docebo-navy">Attestation buttons & completion</div>
+                            <div class="text-xs text-slate-500 truncate" data-cfg-summary="buttons"></div>
+                        </div>
+                        <svg class="cfg-chevron w-5 h-5 text-docebo-violet" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </summary>
+                    <div class="cfg-body space-y-4">
+                        <div>
+                            <div class="cfg-group-title" data-find="completionMode">How the course is completed</div>
+                            <div class="grid grid-cols-1 gap-2">
+                                <label class="cfg-choice">
+                                    <input type="radio" name="cfg-completionMode" data-cfg-key="completionMode" value="separate" class="accent-docebo-violet">
+                                    <span><span class="block text-sm font-semibold text-docebo-navy">Two steps: Agree, then Mark Complete</span><span class="block text-xs text-slate-500">Agreeing unlocks the Mark Complete button in the status box.</span></span>
+                                </label>
+                                <label class="cfg-choice">
+                                    <input type="radio" name="cfg-completionMode" data-cfg-key="completionMode" value="agreeCompletes" class="accent-docebo-violet">
+                                    <span><span class="block text-sm font-semibold text-docebo-navy">One step: Agree completes the course</span><span class="block text-xs text-slate-500">Sends completion to the LMS as soon as the learner agrees. The status box shows messages only.</span></span>
+                                </label>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="cfg-group-title">Agree button</div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="cfg-label" for="cfg-agreeText">Button text</label>
+                                    <input id="cfg-agreeText" data-cfg-key="agreeText" type="text" class="cfg-input" maxlength="40">
+                                </div>
+                                <div>
+                                    <label class="cfg-label" for="cfg-agreedText">After agreeing</label>
+                                    <input id="cfg-agreedText" data-cfg-key="agreedText" type="text" class="cfg-input" maxlength="40">
+                                </div>
+                            </div>
+                            <p class="cfg-hint">Uses the Theme primary colors, then the success colors once agreed.</p>
+                        </div>
+                        <div>
+                            <div class="cfg-group-title">“I don't agree” button</div>
+                            <label class="flex items-center gap-2 text-sm text-docebo-navy cursor-pointer"><input data-cfg-key="enableDecline" type="checkbox" class="accent-docebo-violet"> Give learners an explicit option to decline</label>
+                            <p class="cfg-hint" style="margin:-2px 0 0 24px">Declining sends a <strong>failed</strong> status (score 0) to the LMS and ends the session.</p>
+                            <div class="mt-3 space-y-3" data-show-if="decline">
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="cfg-label" for="cfg-declineText">Button text</label>
+                                        <input id="cfg-declineText" data-cfg-key="declineText" type="text" class="cfg-input" maxlength="40">
+                                    </div>
+                                    <div>
+                                        <label class="cfg-label" for="cfg-declinedText">After declining</label>
+                                        <input id="cfg-declinedText" data-cfg-key="declinedText" type="text" class="cfg-input" maxlength="40">
+                                    </div>
+                                </div>
+                                <label class="flex items-center gap-2 text-sm text-docebo-navy cursor-pointer"><input data-cfg-key="declineConfirm" type="checkbox" class="accent-docebo-violet"> Require a second click to confirm</label>
+                                <div data-show-if="declineConfirm">
+                                    <label class="cfg-label" for="cfg-declineConfirmText">Button text while confirming</label>
+                                    <input id="cfg-declineConfirmText" data-cfg-key="declineConfirmText" type="text" class="cfg-input" maxlength="40">
+                                </div>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div data-color-field="declineBg" data-label="Button background"></div>
+                                    <div data-color-field="declineTextColor" data-label="Button text"></div>
+                                    <div data-color-field="declineBorder" data-label="Button outline"></div>
+                                    <div data-color-field="declinedBg" data-label="Declined / confirming"></div>
+                                    <div data-color-field="declinedTextColor" data-label="Declined text"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </details>
+
+                <!-- 4. STATUS BOX -->
+                <details class="cfg-section" data-cfg-section="status">
+                    <summary>
+                        <div class="flex-1 min-w-0">
+                            <div class="text-sm font-semibold text-docebo-navy">Status box & Mark Complete</div>
+                            <div class="text-xs text-slate-500 truncate" data-cfg-summary="status"></div>
+                        </div>
+                        <svg class="cfg-chevron w-5 h-5 text-docebo-violet" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </summary>
+                    <div class="cfg-body space-y-4">
+                        <div data-show-if="twoStep">
+                            <div class="cfg-group-title">Mark Complete button</div>
+                            <div class="grid grid-cols-3 gap-3">
+                                <div>
+                                    <label class="cfg-label" for="cfg-lockedText">Locked</label>
+                                    <input id="cfg-lockedText" data-cfg-key="lockedText" type="text" class="cfg-input" maxlength="30">
+                                </div>
+                                <div>
+                                    <label class="cfg-label" for="cfg-completeText">Ready</label>
+                                    <input id="cfg-completeText" data-cfg-key="completeText" type="text" class="cfg-input" maxlength="30">
+                                </div>
+                                <div>
+                                    <label class="cfg-label" for="cfg-completedText">Completed</label>
+                                    <input id="cfg-completedText" data-cfg-key="completedText" type="text" class="cfg-input" maxlength="30">
+                                </div>
+                            </div>
+                            <p class="cfg-hint">Ready and Completed use the Theme primary and success colors.</p>
+                            <div class="grid grid-cols-2 gap-3 mt-3">
+                                <div data-color-field="lockedBg" data-label="Locked background"></div>
+                                <div data-color-field="lockedTextColor" data-label="Locked text"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="cfg-group-title">Messages</div>
+                            <div class="space-y-3">
+                                <div>
+                                    <label class="cfg-label" for="cfg-statusLabel">Box heading</label>
+                                    <input id="cfg-statusLabel" data-cfg-key="statusLabel" type="text" class="cfg-input" maxlength="30">
+                                </div>
+                                <div>
+                                    <label class="cfg-label" for="cfg-msgReview">While reading</label>
+                                    <input id="cfg-msgReview" data-cfg-key="msgReview" type="text" class="cfg-input" maxlength="120">
+                                </div>
+                                <div data-show-if="attestation">
+                                    <label class="cfg-label" for="cfg-msgAttest">Waiting for the attestation</label>
+                                    <input id="cfg-msgAttest" data-cfg-key="msgAttest" type="text" class="cfg-input" maxlength="120">
+                                </div>
+                                <div data-show-if="twoStep">
+                                    <label class="cfg-label" for="cfg-msgReady">Ready to complete</label>
+                                    <input id="cfg-msgReady" data-cfg-key="msgReady" type="text" class="cfg-input" maxlength="120">
+                                </div>
+                                <div>
+                                    <label class="cfg-label" for="cfg-msgCompleted">Completed</label>
+                                    <input id="cfg-msgCompleted" data-cfg-key="msgCompleted" type="text" class="cfg-input" maxlength="120">
+                                </div>
+                                <div data-show-if="declineConfirm">
+                                    <label class="cfg-label" for="cfg-msgDeclineConfirm">Confirming a decline</label>
+                                    <input id="cfg-msgDeclineConfirm" data-cfg-key="msgDeclineConfirm" type="text" class="cfg-input" maxlength="120">
+                                </div>
+                                <div data-show-if="decline">
+                                    <label class="cfg-label" for="cfg-msgDeclined">Declined</label>
+                                    <input id="cfg-msgDeclined" data-cfg-key="msgDeclined" type="text" class="cfg-input" maxlength="120">
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="cfg-group-title">Box colors</div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div data-color-field="boxBg" data-label="Background"></div>
+                                <div data-color-field="boxBorder" data-label="Border"></div>
+                                <div data-color-field="successMsgColor" data-label="Completed message"></div>
+                                <div data-color-field="declineMsgColor" data-label="Declined message" data-show-if="decline"></div>
+                            </div>
+                        </div>
+                    </div>
+                </details>
+
+                <!-- 5. PROGRESS BAR -->
+                <details class="cfg-section" data-cfg-section="progress">
+                    <summary>
+                        <div class="flex-1 min-w-0">
+                            <div class="text-sm font-semibold text-docebo-navy">Progress bar</div>
+                            <div class="text-xs text-slate-500 truncate" data-cfg-summary="progress"></div>
+                        </div>
+                        <svg class="cfg-chevron w-5 h-5 text-docebo-violet" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </summary>
+                    <div class="cfg-body space-y-3">
+                        <label class="flex items-center gap-2 text-sm text-docebo-navy cursor-pointer"><input data-cfg-key="showProgress" type="checkbox" class="accent-docebo-violet"> Show reading progress at the top of the page</label>
+                        <div class="grid grid-cols-2 gap-3" data-show-if="progress">
+                            <div>
+                                <label class="cfg-label" for="cfg-progressHeight">Thickness: <span data-range-value="progressHeight"></span>px</label>
+                                <input id="cfg-progressHeight" data-cfg-key="progressHeight" type="range" min="2" max="12" step="1" class="w-full accent-docebo-violet mt-2">
+                            </div>
+                            <div data-color-field="progressTrack" data-label="Track color"></div>
+                        </div>
+                        <p class="cfg-hint">The fill uses the Theme accent color.</p>
+                    </div>
+                </details>
+
+        </div>
+      </div>
+    </aside>
+  </div>
+
     <script>
         let uploadedFileData = null;
         let isZipFile = false;
@@ -154,11 +683,988 @@
         
         const fileInput = document.getElementById('fileInput');
         const dropZone = document.getElementById('dropZone');
-        const statusContainer = document.getElementById('statusContainer');
-        const fileNameDisplay = document.getElementById('fileNameDisplay');
+        const dropEmpty = document.getElementById('dropEmpty');
+        const dropLoaded = document.getElementById('dropLoaded');
+        const dropCheck = document.getElementById('dropCheck');
+        const dropFileName = document.getElementById('dropFileName');
+        const dropFileMeta = document.getElementById('dropFileMeta');
+        const generateHint = document.getElementById('generateHint');
         const downloadBtn = document.getElementById('downloadBtn');
         const errorContainer = document.getElementById('errorContainer');
         const attestationToggle = document.getElementById('attestationToggle');
+        const wrapperPanel = document.getElementById('wrapperPanel');
+
+        // =====================================================================
+        // SCORM WRAPPER CUSTOMIZATION
+        // One config drives the progress bar, status box, and attestation footer.
+        // =====================================================================
+        const CFG_STORAGE_KEY = 'scormConverter.wrapperConfig.v2';
+        const LEGACY_STORAGE_KEY = 'scormConverter.attestationConfig.v1';
+        const CUSTOM_FONT = '__custom__';
+
+        const WRAPPER_DEFAULTS = {
+            // Theme (shared by every component)
+            primary: '#7E2EE9', primaryText: '#FFFFFF',
+            success: '#54FA77', successText: '#06065D',
+            accent: '#7E2EE9', text: '#2A2923', muted: '#807874',
+            bodyFont: 'Figtree', customBodyFont: '',
+            buttonFont: 'Special Gothic Expanded One', customButtonFont: '',
+            buttonSize: 15, buttonRadius: 8, radius: 10, buttonUppercase: true, contentFont: false,
+
+            // Attestation statement
+            label: 'Attestation:',
+            message: 'I have read the preceding document in its entirety and fully understand the contents therein.',
+            statementSize: 16, labelColor: '#2A2923',
+            bgStyle: 'gradient', bgColor1: '#DBF2FF', bgColor2: '#E9D7FF', bgColor3: '#FFD1F0',
+
+            // Attestation buttons & completion
+            completionMode: 'separate',          // 'separate' | 'agreeCompletes'
+            agreeText: 'I Agree', agreedText: 'Agreed ✓',
+            enableDecline: false,
+            declineText: 'I Do Not Agree', declinedText: 'Not Agreed',
+            declineConfirm: true, declineConfirmText: 'Click to Confirm',
+            declineBg: '#FFFFFF', declineTextColor: '#06065D', declineBorder: '#06065D',
+            declinedBg: '#FF5DD8', declinedTextColor: '#06065D',
+
+            // Status box
+            statusLabel: 'Status',
+            lockedText: 'Locked', completeText: 'Mark Complete', completedText: 'Completed!',
+            msgReview: 'Please review all content below.',
+            msgAttest: 'Please confirm the attestation below.',
+            msgReady: 'You may now complete the course.',
+            msgCompleted: 'Course marked complete! You can safely close this window.',
+            msgDeclineConfirm: 'Click the button again to confirm that you do not agree.',
+            msgDeclined: 'Your response has been recorded. You can safely close this window.',
+            boxBg: '#FFFFFF', boxBorder: '#E6DACB',
+            lockedBg: '#E1DBD2', lockedTextColor: '#807874',
+            successMsgColor: '#106D24', declineMsgColor: '#A3127A',
+
+            // Progress bar
+            showProgress: true, progressHeight: 6, progressTrack: '#E1DBD2'
+        };
+
+        const COLOR_KEYS = Object.keys(WRAPPER_DEFAULTS).filter(k => /^#[0-9A-F]{6}$/i.test(String(WRAPPER_DEFAULTS[k])));
+
+        // "preloaded" fonts are already loaded by this app AND by the generated package.
+        // "google" fonts get a Google Fonts <link> injected when selected.
+        const FONT_OPTIONS = [
+            { group: 'Docebo brand', name: 'Figtree', fallback: 'sans-serif', source: 'preloaded' },
+            { group: 'Docebo brand', name: 'Special Gothic Expanded One', fallback: 'sans-serif', source: 'preloaded' },
+            { group: 'Docebo brand', name: 'Google Sans Code', fallback: 'monospace', source: 'preloaded' },
+            { group: 'Google Fonts', name: 'Inter', fallback: 'sans-serif', source: 'google' },
+            { group: 'Google Fonts', name: 'Roboto', fallback: 'sans-serif', source: 'google' },
+            { group: 'Google Fonts', name: 'Open Sans', fallback: 'sans-serif', source: 'google' },
+            { group: 'Google Fonts', name: 'Lato', fallback: 'sans-serif', source: 'google' },
+            { group: 'Google Fonts', name: 'Montserrat', fallback: 'sans-serif', source: 'google' },
+            { group: 'Google Fonts', name: 'Poppins', fallback: 'sans-serif', source: 'google' },
+            { group: 'Google Fonts', name: 'Merriweather', fallback: 'serif', source: 'google' },
+            { group: 'Google Fonts', name: 'Playfair Display', fallback: 'serif', source: 'google' },
+            { group: 'System (no download)', name: 'Arial', fallback: 'Helvetica, sans-serif', source: 'system' },
+            { group: 'System (no download)', name: 'Helvetica', fallback: 'Arial, sans-serif', source: 'system' },
+            { group: 'System (no download)', name: 'Verdana', fallback: 'sans-serif', source: 'system' },
+            { group: 'System (no download)', name: 'Tahoma', fallback: 'sans-serif', source: 'system' },
+            { group: 'System (no download)', name: 'Trebuchet MS', fallback: 'sans-serif', source: 'system' },
+            { group: 'System (no download)', name: 'Georgia', fallback: 'serif', source: 'system' },
+            { group: 'System (no download)', name: 'Times New Roman', fallback: 'serif', source: 'system' },
+            { group: 'System (no download)', name: 'Courier New', fallback: 'monospace', source: 'system' }
+        ];
+
+        let wrapperConfig = loadWrapperConfig();
+
+        function loadWrapperConfig() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(CFG_STORAGE_KEY) || 'null');
+                if (saved && typeof saved === 'object') {
+                    // Older saves had one shared "radius" (buttons; box used radius + 2)
+                    // One-time update: "Use the body font as the document's default font" became off by default
+                    const DEFAULTS_REV = 2, REV_KEY = 'scormConverter.wrapperDefaultsRev';
+                    if ((parseInt(localStorage.getItem(REV_KEY), 10) || 1) < DEFAULTS_REV) {
+                        saved.contentFont = false;
+                        localStorage.setItem(REV_KEY, String(DEFAULTS_REV));
+                        localStorage.setItem(CFG_STORAGE_KEY, JSON.stringify(saved));
+                    }
+                    if (saved.buttonRadius === undefined && saved.radius !== undefined) {
+                        saved.buttonRadius = saved.radius;
+                        saved.radius = Math.min(24, (parseInt(saved.radius, 10) || 0) + 2);
+                    }
+                    return Object.assign({}, WRAPPER_DEFAULTS, saved);
+                }
+
+                // One-time migration from the first version of the attestation customizer
+                const legacy = JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY) || 'null');
+                if (legacy && typeof legacy === 'object') {
+                    const map = {
+                        buttonBg: 'primary', buttonTextColor: 'primaryText', agreedBg: 'success', agreedTextColor: 'successText',
+                        borderColor: 'accent', textColor: 'text', textFont: 'bodyFont', customTextFont: 'customBodyFont',
+                        buttonText: 'agreeText', textSize: 'statementSize'
+                    };
+                    const migrated = {};
+                    Object.keys(legacy).forEach(k => { migrated[map[k] || k] = legacy[k]; });
+                    return Object.assign({}, WRAPPER_DEFAULTS, migrated);
+                }
+            } catch (e) { /* storage unavailable or corrupt: fall back to defaults */ }
+            return Object.assign({}, WRAPPER_DEFAULTS);
+        }
+
+        function saveWrapperConfig() {
+            try { localStorage.setItem(CFG_STORAGE_KEY, JSON.stringify(wrapperConfig)); } catch (e) {}
+        }
+
+        // ---- Sanitizers (values end up inside generated HTML/CSS/JS) ----
+        function escapeHtml(str) {
+            return String(str == null ? '' : str)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+        function safeColor(value, fallback) {
+            return /^#[0-9a-fA-F]{6}$/.test(value || '') ? value.toUpperCase() : fallback;
+        }
+        function safeFontName(name) {
+            const trimmed = String(name || '').trim();
+            return /^[A-Za-z0-9 \-]{1,50}$/.test(trimmed) ? trimmed : '';
+        }
+        function safeSize(value, min, max, fallback) {
+            const n = parseInt(value, 10);
+            return isNaN(n) ? fallback : Math.min(max, Math.max(min, n));
+        }
+        function safeJson(value) {
+            // Safe for embedding inside an inline script block
+            return JSON.stringify(value)
+                .replace(/</g, '\\u003c').replace(/>/g, '\\u003e')
+                .replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+        }
+        function textOr(value, fallback) {
+            const v = String(value == null ? '' : value).trim();
+            return v || fallback;
+        }
+
+        // Resolve a font selection into { name, stack, googleFamily|null }
+        function resolveFont(selected, customName, defaultName) {
+            if (selected === CUSTOM_FONT) {
+                const custom = safeFontName(customName);
+                if (custom) return { name: custom, stack: `'${custom}', sans-serif`, googleFamily: custom.replace(/ /g, '+') };
+                selected = defaultName; // empty/invalid custom name: fall back
+            }
+            const opt = FONT_OPTIONS.find(f => f.name === selected) || FONT_OPTIONS.find(f => f.name === defaultName);
+            return {
+                name: opt.name,
+                stack: `'${opt.name}', ${opt.fallback}`,
+                googleFamily: opt.source === 'google' ? opt.name.replace(/ /g, '+') + ':wght@400;700' : null
+            };
+        }
+
+        function googleFontsHref(families) {
+            const unique = [...new Set(families.filter(Boolean))];
+            if (!unique.length) return null;
+            return 'https://fonts.googleapis.com/css2?' + unique.map(f => 'family=' + f).join('&') + '&display=swap';
+        }
+
+        // Normalize the raw config into safe, ready-to-use values
+        function buildWrapperTheme(cfg, attestationEnabled) {
+            const d = WRAPPER_DEFAULTS;
+            const t = {};
+            COLOR_KEYS.forEach(k => { t[k] = safeColor(cfg[k], d[k]); });
+            t.bodyFont = resolveFont(cfg.bodyFont, cfg.customBodyFont, d.bodyFont);
+            t.buttonFont = resolveFont(cfg.buttonFont, cfg.customButtonFont, d.buttonFont);
+            t.fontsHref = googleFontsHref([t.bodyFont.googleFamily, t.buttonFont.googleFamily]);
+            t.buttonSize = safeSize(cfg.buttonSize, 11, 22, d.buttonSize);
+            t.radius = safeSize(cfg.radius, 0, 24, d.radius);
+            t.buttonRadius = safeSize(cfg.buttonRadius, 0, 32, d.buttonRadius);
+            t.statementSize = safeSize(cfg.statementSize, 12, 28, d.statementSize);
+            t.progressHeight = safeSize(cfg.progressHeight, 2, 12, d.progressHeight);
+            t.transform = cfg.buttonUppercase ? 'uppercase' : 'none';
+            t.contentFont = !!cfg.contentFont;
+            t.showProgress = !!cfg.showProgress;
+            t.background = cfg.bgStyle === 'solid'
+                ? t.bgColor1
+                : `linear-gradient(to bottom right, ${t.bgColor1}, ${t.bgColor2}, ${t.bgColor3})`;
+            t.label = String(cfg.label || '').trim();
+            t.message = textOr(cfg.message, d.message);
+            t.statusLabel = textOr(cfg.statusLabel, d.statusLabel);
+
+            const attestation = !!attestationEnabled;
+            const decline = attestation && !!cfg.enableDecline;
+            // Plain data handed to the runtime (preview and package)
+            t.ui = {
+                attestation: attestation,
+                mode: attestation && cfg.completionMode === 'agreeCompletes' ? 'agreeCompletes' : 'separate',
+                decline: decline,
+                declineConfirm: decline && !!cfg.declineConfirm,
+                text: {
+                    agree: textOr(cfg.agreeText, d.agreeText),
+                    agreed: textOr(cfg.agreedText, d.agreedText),
+                    decline: textOr(cfg.declineText, d.declineText),
+                    declined: textOr(cfg.declinedText, d.declinedText),
+                    declineConfirm: textOr(cfg.declineConfirmText, d.declineConfirmText),
+                    locked: textOr(cfg.lockedText, d.lockedText),
+                    complete: textOr(cfg.completeText, d.completeText),
+                    completed: textOr(cfg.completedText, d.completedText),
+                    msgReview: textOr(cfg.msgReview, d.msgReview),
+                    msgAttest: textOr(cfg.msgAttest, d.msgAttest),
+                    msgReady: textOr(cfg.msgReady, d.msgReady),
+                    msgCompleted: textOr(cfg.msgCompleted, d.msgCompleted),
+                    msgDeclineConfirm: textOr(cfg.msgDeclineConfirm, d.msgDeclineConfirm),
+                    msgDeclined: textOr(cfg.msgDeclined, d.msgDeclined)
+                }
+            };
+            return t;
+        }
+
+        // ---- Shared CSS for every wrapper component (preview + package) ----
+        function buildWrapperCss(t) {
+            const pos = 'var(--scw-pos, fixed)';
+            const body = `${t.bodyFont.stack} !important`;
+            const btn = `${t.buttonFont.stack} !important`;
+            return `
+.scw-progress { position: ${pos}; top: 0; left: 0; width: 100%; height: ${t.progressHeight}px; background: ${t.progressTrack}; z-index: 999999; }
+.scw-progress-bar { height: 100%; width: 0; background: ${t.accent}; transition: width 0.1s; }
+.scw-footer { position: ${pos}; bottom: 0; left: 0; width: 100%; z-index: 99998; display: none; justify-content: center; box-sizing: border-box; padding: 20px 30px; background: ${t.background}; border-top: 4px solid ${t.accent}; box-shadow: 0 -5px 20px rgba(0,0,0,0.15); }
+.scw-footer[data-visible="true"] { display: flex; }
+.scw-footer-inner { max-width: 1200px; width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 20px; }
+.scw-statement { flex: 1 1 220px; margin: 0 !important; padding: 0 !important; color: ${t.text} !important; font-family: ${body}; font-size: ${t.statementSize}px !important; line-height: 1.4 !important; text-align: left !important; }
+.scw-statement strong { color: ${t.labelColor} !important; font-weight: 700; }
+.scw-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.scw-btn { box-sizing: border-box; margin: 0; border: 2px solid transparent; border-radius: ${t.buttonRadius}px; padding: 0.8em 1.8em; cursor: pointer; font-family: ${btn}; font-size: ${t.buttonSize}px !important; font-weight: 700; line-height: 1.2; letter-spacing: 0.5px; text-transform: ${t.transform}; white-space: nowrap; transition: background-color 0.3s, color 0.3s, border-color 0.3s, opacity 0.3s; }
+.scw-btn:disabled { cursor: default; }
+.scw-btn:focus-visible { outline: 3px solid ${t.accent}; outline-offset: 2px; }
+.scw-btn-primary { background: ${t.primary}; color: ${t.primaryText}; border-color: ${t.primary}; }
+.scw-btn-primary[data-state="done"] { background: ${t.success}; color: ${t.successText}; border-color: ${t.success}; }
+.scw-btn-decline { background: ${t.declineBg}; color: ${t.declineTextColor}; border-color: ${t.declineBorder}; }
+.scw-btn-decline[data-state="confirm"], .scw-btn-decline[data-state="done"] { background: ${t.declinedBg}; color: ${t.declinedTextColor}; border-color: ${t.declinedBg}; }
+.scw-btn[data-state="muted"] { opacity: 0.4; }
+.scw-box { position: ${pos}; right: 20px; bottom: 20px; z-index: 99999; box-sizing: border-box; width: var(--scw-box-w, 280px); padding: 18px; background: ${t.boxBg}; border: 1px solid ${t.boxBorder}; border-radius: ${t.radius}px; box-shadow: 0 10px 20px rgba(0,0,0,0.1); font-family: ${body}; transition: bottom 0.3s ease; }
+.scw-box-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.scw-label { font-size: 11px; font-weight: 700; color: ${t.muted}; text-transform: uppercase; letter-spacing: 0.5px; font-family: ${body}; }
+.scw-toggle { background: none; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 4px; margin: 0; border-radius: 4px; color: ${t.muted}; }
+.scw-toggle:hover { background: rgba(0,0,0,0.06); }
+.scw-toggle svg { display: block; transition: transform 0.2s; }
+.scw-msg-wrap { min-height: 50px; display: flex; align-items: center; margin-bottom: 8px; }
+.scw-msg { margin: 0 !important; padding: 0 !important; font-size: 14px !important; font-weight: 500; line-height: 1.4 !important; color: ${t.text} !important; font-family: ${body}; }
+.scw-msg[data-tone="success"] { color: ${t.successMsgColor} !important; }
+.scw-msg[data-tone="decline"] { color: ${t.declineMsgColor} !important; }
+.scw-complete { width: 100%; padding: 0.8em 1em; white-space: normal; }
+.scw-complete[data-state="locked"] { background: ${t.lockedBg}; color: ${t.lockedTextColor}; border-color: ${t.lockedBg}; cursor: not-allowed; }
+.scw-complete[data-state="ready"] { background: ${t.primary}; color: ${t.primaryText}; border-color: ${t.primary}; }
+.scw-complete[data-state="done"] { background: ${t.success}; color: ${t.successText}; border-color: ${t.success}; }
+.scw-box[data-hide-button="true"] .scw-complete { display: none; }
+.scw-box[data-hide-button="true"] .scw-msg-wrap { margin-bottom: 0; min-height: 0; }
+.scw-box[data-min="true"] { width: auto; padding: 8px; }
+.scw-box[data-min="true"] .scw-box-header { margin-bottom: 0; }
+.scw-box[data-min="true"] .scw-label, .scw-box[data-min="true"] .scw-box-content { display: none; }
+.scw-box[data-min="true"] .scw-toggle svg { transform: rotate(180deg); }
+@media (max-width: 600px) { .scw-footer { padding: 16px; } .scw-actions { width: 100%; } .scw-actions .scw-btn { flex: 1 1 auto; } }
+@media (prefers-reduced-motion: reduce) { .scw-progress-bar, .scw-btn, .scw-box, .scw-toggle svg { transition: none; } }`;
+        }
+
+        // ---- Shared markup (preview + package). Texts are filled in by scwRender. ----
+        function buildWrapperHtml(t) {
+            const ui = t.ui;
+            const progress = t.showProgress
+                ? `<div class="scw-progress" data-scw="progress"><div class="scw-progress-bar" data-scw="progress-bar"></div></div>`
+                : '';
+            let footer = '';
+            if (ui.attestation) {
+                const label = t.label ? `<strong data-scw="statement-label">${escapeHtml(t.label)}</strong> ` : '';
+                const message = escapeHtml(t.message).replace(/\r?\n/g, '<br>');
+                const declineBtn = ui.decline
+                    ? `<button type="button" class="scw-btn scw-btn-decline" data-scw="decline" data-scw-action="decline"></button>`
+                    : '';
+                footer = `
+<div class="scw-footer" data-scw="footer" data-visible="false" role="region" aria-label="Attestation">
+    <div class="scw-footer-inner">
+        <p class="scw-statement" data-scw="statement">${label}${message}</p>
+        <div class="scw-actions">${declineBtn}<button type="button" class="scw-btn scw-btn-primary" data-scw="agree" data-scw-action="agree"></button></div>
+    </div>
+</div>`;
+            }
+            const hideButton = ui.attestation && ui.mode === 'agreeCompletes';
+            const box = `
+<div class="scw-box" data-scw="box" data-min="false" data-hide-button="${hideButton}">
+    <div class="scw-box-header">
+        <span class="scw-label" data-scw="status-label">${escapeHtml(t.statusLabel)}</span>
+        <button type="button" class="scw-toggle" data-scw="toggle" data-scw-action="toggle" title="Minimize/Maximize" aria-label="Minimize or expand the status box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 9l-7 7-7-7"/></svg>
+        </button>
+    </div>
+    <div class="scw-box-content">
+        <div class="scw-msg-wrap"><p class="scw-msg" data-scw="msg" aria-live="polite"></p></div>
+        <button type="button" class="scw-btn scw-complete" data-scw="complete" data-scw-action="complete" disabled></button>
+    </div>
+</div>`;
+            return progress + footer + box;
+        }
+
+        // =====================================================================
+        // RUNTIME (ES5). These functions run in this app's preview AND are copied
+        // verbatim into the generated package via Function.prototype.toString().
+        // States: reading -> attest -> (declineConfirm) -> ready | completed | declined
+        // =====================================================================
+        function scwNextState(state, action, ui) {
+            if (action === 'scrolledToEnd') {
+                if (state !== 'reading') return null;
+                return { state: ui.attestation ? 'attest' : 'ready', effect: null };
+            }
+            if (action === 'agree') {
+                if (state !== 'attest' && state !== 'declineConfirm') return null;
+                return ui.mode === 'agreeCompletes' ? { state: 'completed', effect: 'complete' } : { state: 'ready', effect: null };
+            }
+            if (action === 'decline') {
+                if (!ui.decline) return null;
+                if (state === 'attest' && ui.declineConfirm) return { state: 'declineConfirm', effect: null };
+                if (state === 'attest' || state === 'declineConfirm') return { state: 'declined', effect: 'fail' };
+                return null;
+            }
+            if (action === 'complete') {
+                if (state !== 'ready') return null;
+                return { state: 'completed', effect: 'complete' };
+            }
+            return null;
+        }
+
+        function scwRender(root, state, ui) {
+            function q(name) { return root.querySelector('[data-scw="' + name + '"]'); }
+            var t = ui.text;
+            var agreed = ui.attestation && (state === 'ready' || state === 'completed');
+            var footer = q('footer'), agree = q('agree'), decline = q('decline');
+            var complete = q('complete'), msg = q('msg'), box = q('box');
+
+            if (footer) footer.setAttribute('data-visible', state === 'reading' ? 'false' : 'true');
+            if (agree) {
+                agree.textContent = agreed ? t.agreed : t.agree;
+                agree.setAttribute('data-state', agreed ? 'done' : (state === 'declined' ? 'muted' : 'normal'));
+                agree.disabled = agreed || state === 'declined';
+            }
+            if (decline) {
+                var d = state === 'declined' ? 'done' : (state === 'declineConfirm' ? 'confirm' : (agreed ? 'muted' : 'normal'));
+                decline.textContent = d === 'done' ? t.declined : (d === 'confirm' ? t.declineConfirm : t.decline);
+                decline.setAttribute('data-state', d);
+                decline.disabled = d === 'done' || d === 'muted';
+            }
+            if (complete) {
+                var c = state === 'ready' ? 'ready' : (state === 'completed' ? 'done' : 'locked');
+                complete.textContent = c === 'ready' ? t.complete : (c === 'done' ? t.completed : t.locked);
+                complete.setAttribute('data-state', c);
+                complete.disabled = c !== 'ready';
+            }
+            if (msg) {
+                var messages = { reading: t.msgReview, attest: t.msgAttest, declineConfirm: t.msgDeclineConfirm, ready: t.msgReady, completed: t.msgCompleted, declined: t.msgDeclined };
+                msg.textContent = messages[state] || '';
+                msg.setAttribute('data-tone', state === 'completed' ? 'success' : (state === 'declined' ? 'decline' : 'normal'));
+            }
+            // Keep the status box above the footer (its height depends on the custom text/fonts)
+            if (box) {
+                var footerShown = footer && footer.getAttribute('data-visible') === 'true';
+                box.style.bottom = footerShown ? (footer.offsetHeight + 20) + 'px' : '';
+            }
+        }
+
+        function scwToggleBox(box) {
+            if (!box) return;
+            box.setAttribute('data-min', box.getAttribute('data-min') === 'true' ? 'false' : 'true');
+        }
+
+        // ---- Live preview ----
+        const previewMount = document.getElementById('wrapperPreviewMount');
+        const previewEl = document.getElementById('wrapperPreview');
+        const previewStatesEl = document.getElementById('previewStates');
+        let previewState = 'reading';
+        let previewFontLink = null;
+
+        const PREVIEW_STATE_LABELS = {
+            reading: 'Reading', attest: 'Attestation', declineConfirm: 'Confirm decline',
+            ready: 'Ready', completed: 'Completed', declined: 'Declined'
+        };
+
+        function availablePreviewStates(ui) {
+            const states = ['reading'];
+            if (ui.attestation) states.push('attest');
+            if (ui.declineConfirm) states.push('declineConfirm');
+            if (!ui.attestation || ui.mode === 'separate') states.push('ready');
+            states.push('completed');
+            if (ui.decline) states.push('declined');
+            return states;
+        }
+
+        function loadPreviewFonts(href) {
+            if (!href) return;
+            if (!previewFontLink) {
+                previewFontLink = document.createElement('link');
+                previewFontLink.rel = 'stylesheet';
+                document.head.appendChild(previewFontLink);
+            }
+            if (previewFontLink.href !== href) previewFontLink.href = href;
+        }
+
+        let previewHeightKey = '';
+        let previewHtml = '';
+        let previewRenderedState = null;
+
+        // Settings that can change the preview's size (colors never do)
+        function layoutKey() {
+            const layout = {};
+            Object.keys(wrapperConfig).forEach(k => { if (COLOR_KEYS.indexOf(k) === -1) layout[k] = wrapperConfig[k]; });
+            return JSON.stringify(layout) + '|' + attestationToggle.checked + '|' + previewEl.clientWidth;
+        }
+
+        // Height that fits the tallest state, so switching states never moves the settings below
+        function measurePreviewHeight(ui, states) {
+            previewEl.classList.add('scw-measuring');
+            const box = previewMount.querySelector('[data-scw="box"]');
+            const wasMin = box && box.getAttribute('data-min');
+            if (box) box.setAttribute('data-min', 'false');
+            let max = 260;
+            states.forEach(st => {
+                scwRender(previewMount, st, ui);
+                const footer = previewMount.querySelector('[data-scw="footer"]');
+                const footerH = footer && footer.getAttribute('data-visible') === 'true' ? footer.offsetHeight : 0;
+                max = Math.max(max, footerH + (box ? box.offsetHeight : 0) + 70);
+            });
+            if (box) box.setAttribute('data-min', wasMin);
+            return max;   // caller removes .scw-measuring after the final render
+        }
+
+        function arrowSvg() {
+            return '<svg class="cfg-flow-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+        }
+
+        function renderFlow(ui) {
+            const main = ['reading'];
+            if (ui.attestation) main.push('attest');
+            if (!ui.attestation || ui.mode === 'separate') main.push('ready');
+            main.push('completed');
+            const rows = [{ label: '', steps: main }];
+            if (ui.decline) {
+                const declinePath = ['attest'];
+                if (ui.declineConfirm) declinePath.push('declineConfirm');
+                declinePath.push('declined');
+                rows.push({ label: 'If declined:', steps: declinePath });
+            }
+            previewStatesEl.innerHTML = '';
+            rows.forEach(row => {
+                const line = document.createElement('div');
+                line.className = 'cfg-flow';
+                if (row.label) {
+                    const lab = document.createElement('span');
+                    lab.className = 'cfg-flow-label';
+                    lab.textContent = row.label;
+                    line.appendChild(lab);
+                }
+                row.steps.forEach((st, i) => {
+                    if (i > 0) line.insertAdjacentHTML('beforeend', arrowSvg());
+                    const chip = document.createElement('button');
+                    chip.type = 'button';
+                    chip.className = 'cfg-chip';
+                    chip.textContent = PREVIEW_STATE_LABELS[st];
+                    chip.setAttribute('aria-pressed', st === previewState ? 'true' : 'false');
+                    chip.addEventListener('click', () => { previewState = st; renderPreview(); });
+                    line.appendChild(chip);
+                });
+                previewStatesEl.appendChild(line);
+            });
+        }
+
+        function renderPreview() {
+            const theme = buildWrapperTheme(wrapperConfig, attestationToggle.checked);
+            const states = availablePreviewStates(theme.ui);
+            if (states.indexOf(previewState) === -1) previewState = theme.ui.attestation ? 'attest' : 'reading';
+
+            loadPreviewFonts(theme.fontsHref);
+            // Colors only change CSS: swapping the stylesheet keeps the DOM (and its animations) in place
+            document.getElementById('scwPreviewStyles').textContent = buildWrapperCss(theme);
+            renderDocPreview(theme);
+
+            const html = buildWrapperHtml(theme);
+            const rebuilt = html !== previewHtml;
+            if (rebuilt) {
+                const wasMinimized = previewMount.querySelector('[data-scw="box"][data-min="true"]') !== null;
+                previewMount.innerHTML = html;
+                previewHtml = html;
+                if (wasMinimized) previewMount.querySelector('[data-scw="box"]').setAttribute('data-min', 'true');
+            }
+
+            // Only re-measure when layout-affecting settings or the width change
+            const key = layoutKey();
+            const remeasure = key !== previewHeightKey || rebuilt;
+            if (remeasure) {
+                previewEl.style.height = measurePreviewHeight(theme.ui, states) + 'px';
+                previewHeightKey = key;
+            }
+
+            if (remeasure || previewState !== previewRenderedState) {
+                const bar = previewMount.querySelector('[data-scw="progress-bar"]');
+                if (bar) bar.style.width = previewState === 'reading' ? '45%' : '100%';
+                scwRender(previewMount, previewState, theme.ui);
+                previewRenderedState = previewState;
+            }
+            if (remeasure) {
+                void previewEl.offsetHeight;               // commit final positions before re-enabling transitions
+                previewEl.classList.remove('scw-measuring');
+            }
+            renderFlow(theme.ui);
+        }
+
+        // Web fonts can change text metrics after they finish loading
+        if (document.fonts && document.fonts.addEventListener) {
+            document.fonts.addEventListener('loadingdone', () => { previewHeightKey = ''; previewRenderedState = null; renderPreview(); });
+        }
+
+        let previewResizeTimer = null;
+        window.addEventListener('resize', () => {
+            clearTimeout(previewResizeTimer);
+            previewResizeTimer = setTimeout(renderPreview, 120);
+        });
+
+        // Clicking buttons inside the preview follows the same state machine as the package
+        previewMount.addEventListener('click', e => {
+            const el = e.target.closest('[data-scw-action]');
+            if (!el) return;
+            const action = el.getAttribute('data-scw-action');
+            if (action === 'toggle') { scwToggleBox(previewMount.querySelector('[data-scw="box"]')); renderPreview(); return; }
+            const next = scwNextState(previewState, action, buildWrapperTheme(wrapperConfig, attestationToggle.checked).ui);
+            if (next) { previewState = next.state; renderPreview(); }
+        });
+
+
+        // ---- Real document teaser (top of the uploaded file behind the preview) ----
+        const previewDocFrame = document.getElementById('previewDocFrame');
+        const previewMockDoc = document.getElementById('previewMockDoc');
+        let previewDocHtml = null;
+        let previewDocKey = '';
+
+        async function extractDocumentHtml(data, isZip) {
+            if (!isZip) return data;
+            // Same rule as the package generator: the first .html file in the ZIP
+            const zip = await JSZip.loadAsync(data);
+            for (const [path, entry] of Object.entries(zip.files)) {
+                if (!entry.dir && path.toLowerCase().endsWith('.html')) return await entry.async('text');
+            }
+            return null;
+        }
+
+        async function loadDocumentTeaser(data, isZip) {
+            try { previewDocHtml = await extractDocumentHtml(data, isZip); }
+            catch (e) { previewDocHtml = null; }
+            previewDocKey = '';
+            renderPreview();
+        }
+
+        function renderDocPreview(theme) {
+            const key = previewDocHtml && theme
+                ? fileName + '|' + previewDocHtml.length + '|' + theme.contentFont + '|' + theme.bodyFont.stack + '|' + theme.fontsHref
+                : '';
+            if (key === previewDocKey) return;
+            previewDocKey = key;
+            if (!key) {
+                previewDocFrame.classList.add('hidden');
+                previewDocFrame.removeAttribute('srcdoc');
+                previewMockDoc.classList.remove('hidden');
+                return;
+            }
+            let html = previewDocHtml
+                .replace(/&#60418;|&#60419;|\uEBF2|\uEBF3/g, '')
+                .replace(/<script[\s\S]*?<\/script\s*>/gi, '');
+            // Mirror what the package injects (fonts + optional default body font); hide media that can't resolve here
+            const inject =
+                '<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Google+Sans+Code:ital,wght,MONO@0,300..800,1;1,300..800,1&family=Special+Gothic+Expanded+One&display=swap" rel="stylesheet">' +
+                (theme.fontsHref ? '<link href="' + theme.fontsHref + '" rel="stylesheet">' : '') +
+                '<style>html, body { overflow: hidden !important; } img, svg, video, iframe, object, embed { visibility: hidden !important; }' +
+                (theme.contentFont ? ' body { font-family: ' + theme.bodyFont.stack + ' !important; }' : '') +
+                '</style>';
+            const headClose = new RegExp('</he' + 'ad>', 'i');
+            html = headClose.test(html) ? html.replace(headClose, inject + '</he' + 'ad>') : inject + html;
+            previewDocFrame.srcdoc = html;          // sandbox="" : no scripts, no same-origin access
+            previewDocFrame.classList.remove('hidden');
+            previewMockDoc.classList.add('hidden');
+        }
+
+        // ---- "Find in preview": which step + element(s) each setting changes ----
+        function getFindTarget(key, ui, cfg) {
+            const att = ui.attestation, sep = ui.mode === 'separate';
+            const buttons = att ? { state: 'attest', t: ['agree', 'decline'].concat(sep ? ['complete'] : []) }
+                                : { state: 'ready', t: ['complete'] };
+            const map = {
+                primary: att ? { state: 'attest', t: ['agree'] } : { state: 'ready', t: ['complete'] },
+                success: { state: 'completed', t: att ? (sep ? ['agree', 'complete'] : ['agree']) : ['complete'] },
+                accent: att ? { state: 'attest', t: ['progress', 'footer'] } : { state: 'reading', t: ['progress'] },
+                text: att ? { state: 'attest', t: ['statement', 'msg'] } : { state: null, t: ['msg'] },
+                muted: { state: null, t: ['status-label', 'toggle'] },
+                bodyFont: { state: att ? 'attest' : null, t: (att ? ['statement'] : []).concat(['msg', 'status-label'], cfg.contentFont ? ['doc'] : []) },
+                buttonFont: buttons, buttonSize: buttons, buttonUppercase: buttons,
+                buttonRadius: buttons,
+                radius: { state: null, t: ['box'] },
+                contentFont: { state: 'reading', t: ['doc'] },
+                label: { state: 'attest', t: ['statement-label'] },
+                message: { state: 'attest', t: ['statement'] },
+                bgStyle: { state: 'attest', t: ['footer'] },
+                completionMode: sep ? { state: 'ready', t: ['agree', 'complete'] } : { state: 'completed', t: ['agree', 'msg'] },
+                agreeText: { state: 'attest', t: ['agree'] },
+                agreedText: { state: sep ? 'ready' : 'completed', t: ['agree'] },
+                enableDecline: { state: 'attest', t: ['decline'] },
+                declineConfirm: { state: 'declineConfirm', t: ['decline'] },
+                declined: { state: 'declined', t: ['decline'] },
+                lockedText: { state: 'reading', t: ['complete'] },
+                completeText: { state: 'ready', t: ['complete'] },
+                completedText: { state: 'completed', t: ['complete'] },
+                statusLabel: { state: null, t: ['status-label'] },
+                msgReview: { state: 'reading', t: ['msg'] },
+                msgAttest: { state: 'attest', t: ['msg'] },
+                msgReady: { state: 'ready', t: ['msg'] },
+                msgCompleted: { state: 'completed', t: ['msg'] },
+                msgDeclineConfirm: { state: 'declineConfirm', t: ['msg'] },
+                msgDeclined: { state: 'declined', t: ['msg'] },
+                box: { state: null, t: ['box'] },
+                progress: { state: 'reading', t: ['progress'] }
+            };
+            const alias = {
+                primaryText: 'primary', successText: 'success', customBodyFont: 'bodyFont', customButtonFont: 'buttonFont',
+                labelColor: 'label', statementSize: 'message', bgColor1: 'bgStyle', bgColor2: 'bgStyle', bgColor3: 'bgStyle',
+                declineText: 'enableDecline', declineBg: 'enableDecline', declineTextColor: 'enableDecline', declineBorder: 'enableDecline',
+                declineConfirmText: 'declineConfirm', declinedText: 'declined', declinedBg: 'declined', declinedTextColor: 'declined',
+                lockedBg: 'lockedText', lockedTextColor: 'lockedText', successMsgColor: 'msgCompleted', declineMsgColor: 'msgDeclined',
+                boxBg: 'box', boxBorder: 'box', showProgress: 'progress', progressHeight: 'progress', progressTrack: 'progress'
+            };
+            return map[alias[key] || key] || { state: null, t: [] };
+        }
+
+        let findTimer = null;
+        function clearFindMarks() {
+            previewEl.querySelectorAll('.cfg-find-ring, .cfg-find-note, .cfg-find-band, .cfg-find-arrow').forEach(n => n.remove());
+        }
+
+        function findInPreview(key) {
+            const ui = buildWrapperTheme(wrapperConfig, attestationToggle.checked).ui;
+            const f = getFindTarget(key, ui, wrapperConfig);
+            const states = availablePreviewStates(ui);
+            const target = f.state && states.indexOf(f.state) !== -1 ? f.state : previewState;
+            let moved = target !== previewState;
+            previewState = target;
+            const box = previewMount.querySelector('[data-scw="box"]');
+            if (box && box.getAttribute('data-min') === 'true' && f.t.some(n => n !== 'doc' && n !== 'progress' && n !== 'footer' && n.indexOf('statement') !== 0 && n !== 'agree' && n !== 'decline')) {
+                box.setAttribute('data-min', 'false');
+                moved = true;
+            }
+            renderPreview();
+            previewEl.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion.matches ? 'auto' : 'smooth' });
+            clearFindMarks();
+            clearTimeout(findTimer);
+            // Let the status box finish sliding into place before measuring
+            findTimer = setTimeout(() => drawFindMarks(f.t), moved && !prefersReducedMotion.matches ? 340 : 0);
+        }
+
+        function drawFindMarks(names) {
+            clearFindMarks();
+            const p = previewEl.getBoundingClientRect();
+            // Rings are positioned inside the preview's border, so measure from its inner (padding) box
+            const originX = p.left + previewEl.clientLeft;
+            const originY = p.top + previewEl.clientTop;
+            const innerW = previewEl.clientWidth, innerH = previewEl.clientHeight;
+            const gap = 3, stroke = 2, edge = 2;     // visible gap between element and ring, ring width, min distance to preview edge
+            const out = gap + stroke;
+            let count = 0;
+            names.forEach(name => {
+                let rect, radius = 10;
+                if (name === 'progress') {
+                    // A ring can't fit around a bar on the preview's edge: light up the bar and point at it
+                    const el = previewMount.querySelector('[data-scw="progress"]');
+                    if (!el || !el.getClientRects().length) return;
+                    const r = el.getBoundingClientRect();
+                    const band = document.createElement('div');
+                    band.className = 'cfg-find-band';
+                    Object.assign(band.style, {
+                        left: Math.round(r.left - originX) + 'px', top: Math.round(r.top - originY) + 'px',
+                        width: Math.round(r.width) + 'px', height: Math.max(2, Math.round(r.height)) + 'px'
+                    });
+                    const arrow = document.createElement('div');
+                    arrow.className = 'cfg-find-arrow';
+                    arrow.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V5M5 11l7-7 7 7"/></svg>';
+                    Object.assign(arrow.style, { left: '50%', top: Math.round(r.bottom - originY + 6) + 'px' });
+                    previewEl.appendChild(band);
+                    previewEl.appendChild(arrow);
+                    count++;
+                    return;
+                }
+                if (name === 'doc') {
+                    rect = { left: originX + 12, top: originY + 16, right: originX + innerW - 12, bottom: originY + Math.min(innerH * 0.45, 150) };
+                } else {
+                    const el = previewMount.querySelector(`[data-scw="${name}"]`);
+                    if (!el || !el.getClientRects().length) return;
+                    rect = el.getBoundingClientRect();
+                    const r = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+                    radius = r ? r + out : 6;
+                }
+                const left = Math.max(edge, rect.left - originX - out);
+                const top = Math.max(edge, rect.top - originY - out);
+                const right = Math.min(innerW - edge, rect.right - originX + out);
+                const bottom = Math.min(innerH - edge, rect.bottom - originY + out);
+                if (right - left < 4 || bottom - top < 4) return;
+                const ring = document.createElement('div');
+                ring.className = 'cfg-find-ring';
+                Object.assign(ring.style, {
+                    left: Math.round(left) + 'px', top: Math.round(top) + 'px',
+                    width: Math.round(right - left) + 'px', height: Math.round(bottom - top) + 'px',
+                    borderRadius: radius + 'px'
+                });
+                previewEl.appendChild(ring);
+                count++;
+            });
+            if (!count) {
+                const note = document.createElement('div');
+                note.className = 'cfg-find-note';
+                note.textContent = 'Not visible with the current settings';
+                previewEl.appendChild(note);
+            }
+            // Fade out, then remove
+            // The CSS animation fades everything out and holds there; clean up just after it ends
+            findTimer = setTimeout(clearFindMarks, 2700);
+        }
+
+        function addFindButtons() {
+            const icon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path stroke-linecap="round" d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
+            const make = (host, key) => {
+                if (!key || host.querySelector('.cfg-find')) return;
+                const name = host.textContent.replace(/\s+/g, ' ').trim();
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'cfg-find';
+                btn.title = 'Show in preview';
+                btn.setAttribute('aria-label', `Show “${name}” in the preview`);
+                btn.innerHTML = icon;
+                btn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); findInPreview(key); });
+                if (!host.querySelector('input')) {
+                    // Wrap the label text so the icon can be centered on it with flexbox
+                    const text = document.createElement('span');
+                    text.className = 'cfg-find-text';
+                    while (host.firstChild) text.appendChild(host.firstChild);
+                    host.appendChild(text);
+                    host.classList.add('cfg-has-find');
+                }
+                host.appendChild(btn);
+            };
+            document.querySelectorAll('#wrapperPanel .cfg-label, #wrapperPanel [data-find]').forEach(lbl => {
+                let key = lbl.dataset.find;
+                if (!key && lbl.htmlFor) { const ctl = document.getElementById(lbl.htmlFor); key = ctl && ctl.dataset.cfgKey; }
+                if (!key) { const cf = lbl.closest('[data-color-field]'); key = cf && cf.dataset.colorField; }
+                make(lbl, key);
+            });
+            document.querySelectorAll('#wrapperPanel input[type="checkbox"][data-cfg-key]').forEach(cb => {
+                const host = cb.closest('label');
+                if (host) make(host, cb.dataset.cfgKey);
+            });
+        }
+
+        // ---- Section summaries (shown while sections are collapsed) ----
+        function truncate(str, n) { str = String(str || ''); return str.length > n ? str.slice(0, n - 1) + '…' : str; }
+
+        function updateSummaries() {
+            const t = buildWrapperTheme(wrapperConfig, attestationToggle.checked);
+            const sw = c => `<span class="cfg-swatch" style="background:${c}"></span>`;
+            document.querySelector('[data-cfg-summary="theme"]').innerHTML =
+                sw(t.primary) + sw(t.success) + sw(t.accent) + sw(t.text) + ' ' +
+                escapeHtml(`${t.bodyFont.name} · ${t.buttonFont.name}`);
+            document.querySelector('[data-cfg-summary="statement"]').textContent =
+                truncate((t.label ? t.label + ' ' : '') + t.message, 70);
+            const mode = t.ui.mode === 'agreeCompletes' ? 'Agree completes the course' : 'Agree, then Mark Complete';
+            document.querySelector('[data-cfg-summary="buttons"]').textContent =
+                mode + (t.ui.decline ? ' · “I don\'t agree” on' : ' · No decline option');
+            document.querySelector('[data-cfg-summary="status"]').textContent =
+                (t.ui.attestation && t.ui.mode === 'agreeCompletes')
+                    ? 'Messages only (agreeing completes the course)'
+                    : `${t.ui.text.locked} → ${t.ui.text.complete} → ${t.ui.text.completed}`;
+            document.querySelector('[data-cfg-summary="progress"]').textContent =
+                t.showProgress ? `Shown · ${t.progressHeight}px` : 'Hidden';
+        }
+
+        // ---- Conditional fields ----
+        function syncConditionalFields() {
+            const att = attestationToggle.checked;
+            const c = wrapperConfig;
+            const conditions = {
+                attestation: att,
+                noAttestation: !att,
+                decline: att && !!c.enableDecline,
+                declineConfirm: att && !!c.enableDecline && !!c.declineConfirm,
+                twoStep: !att || c.completionMode === 'separate',
+                gradient: c.bgStyle === 'gradient',
+                customBodyFont: c.bodyFont === CUSTOM_FONT,
+                customButtonFont: c.buttonFont === CUSTOM_FONT,
+                progress: !!c.showProgress
+            };
+            document.querySelectorAll('[data-show-if]').forEach(el => {
+                const show = !!conditions[el.dataset.showIf];
+                el.classList.toggle('hidden', !show);
+                if (!show && el.tagName === 'DETAILS') { el.open = false; el.dataset.expanded = 'false'; }
+            });
+            document.querySelectorAll('[data-range-value]').forEach(el => { el.textContent = c[el.dataset.rangeValue]; });
+            document.querySelectorAll('[data-char-count]').forEach(el => { el.textContent = String(c[el.dataset.charCount] || '').length; });
+        }
+
+        // ---- Animated accordion (one section open at a time) ----
+        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+        function setSectionOpen(section, open) {
+            const wrap = section.querySelector('.cfg-anim');
+            if (section._anim) { section._anim.cancel(); section._anim = null; }
+            section.dataset.expanded = open ? 'true' : 'false';
+            if (!wrap || prefersReducedMotion.matches || typeof wrap.animate !== 'function') {
+                section.open = open;
+                return;
+            }
+            if (open) {
+                const from = section.open ? wrap.offsetHeight : 0;
+                section.open = true;
+                const to = wrap.scrollHeight;
+                section._anim = wrap.animate(
+                    [{ height: from + 'px', opacity: from ? 1 : 0 }, { height: to + 'px', opacity: 1 }],
+                    { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+                );
+            } else {
+                if (!section.open) return;
+                const from = wrap.offsetHeight;
+                section._anim = wrap.animate(
+                    [{ height: from + 'px', opacity: 1 }, { height: '0px', opacity: 0 }],
+                    { duration: 200, easing: 'ease-in' }
+                );
+                section._anim.onfinish = () => { section.open = false; section._anim = null; };
+            }
+        }
+
+        function initAccordion() {
+            const sections = document.querySelectorAll('.cfg-section');
+            sections.forEach(section => {
+                // Wrap the body so its height can animate cleanly (padding stays inside)
+                const body = section.querySelector('.cfg-body');
+                const wrap = document.createElement('div');
+                wrap.className = 'cfg-anim';
+                body.parentNode.insertBefore(wrap, body);
+                wrap.appendChild(body);
+                section.dataset.expanded = section.open ? 'true' : 'false';
+
+                section.querySelector('summary').addEventListener('click', e => {
+                    e.preventDefault();
+                    const willOpen = section.dataset.expanded !== 'true';
+                    if (willOpen) sections.forEach(other => { if (other !== section) setSectionOpen(other, false); });
+                    setSectionOpen(section, willOpen);
+                });
+            });
+        }
+
+        // ---- Form building & wiring ----
+        function buildColorFields() {
+            document.querySelectorAll('[data-color-field]').forEach(wrap => {
+                const key = wrap.dataset.colorField;
+                const id = 'cfg-color-' + key;
+                wrap.innerHTML = `
+                    <span class="cfg-label" id="${id}-label">${escapeHtml(wrap.dataset.label)}</span>
+                    <div class="cfg-color-row">
+                        <input type="color" data-cfg-key="${key}" aria-labelledby="${id}-label">
+                        <input type="text" data-cfg-hex="${key}" class="cfg-input" maxlength="7" spellcheck="false" aria-labelledby="${id}-label">
+                    </div>`;
+            });
+        }
+
+        function populateFontSelects() {
+            document.querySelectorAll('[data-font-select]').forEach(select => {
+                const groups = {};
+                FONT_OPTIONS.forEach(f => {
+                    if (!groups[f.group]) {
+                        groups[f.group] = document.createElement('optgroup');
+                        groups[f.group].label = f.group;
+                        select.appendChild(groups[f.group]);
+                    }
+                    const opt = document.createElement('option');
+                    opt.value = f.name;
+                    opt.textContent = f.name;
+                    groups[f.group].appendChild(opt);
+                });
+                const other = document.createElement('optgroup');
+                other.label = 'Other';
+                const customOpt = document.createElement('option');
+                customOpt.value = CUSTOM_FONT;
+                customOpt.textContent = 'Custom Google Font…';
+                other.appendChild(customOpt);
+                select.appendChild(other);
+            });
+        }
+
+        function applyConfigToForm() {
+            document.querySelectorAll('[data-cfg-key]').forEach(el => {
+                const value = wrapperConfig[el.dataset.cfgKey];
+                if (el.type === 'checkbox') el.checked = !!value;
+                else if (el.type === 'radio') el.checked = el.value === value;
+                else el.value = value;
+            });
+            document.querySelectorAll('[data-cfg-hex]').forEach(el => {
+                el.value = wrapperConfig[el.dataset.cfgHex];
+                el.classList.remove('is-invalid');
+            });
+            onConfigChanged(false);
+        }
+
+        function onConfigChanged(save = true) {
+            syncConditionalFields();
+            updateSummaries();
+            renderPreview();
+            if (save) saveWrapperConfig();
+        }
+
+        function initWrapperCustomizer() {
+            buildColorFields();
+            addFindButtons();
+            populateFontSelects();
+
+            document.querySelectorAll('[data-cfg-key]').forEach(el => {
+                const evt = (el.type === 'radio' || el.type === 'checkbox' || el.tagName === 'SELECT') ? 'change' : 'input';
+                el.addEventListener(evt, () => {
+                    const key = el.dataset.cfgKey;
+                    if (el.type === 'checkbox') wrapperConfig[key] = el.checked;
+                    else if (el.type === 'radio') { if (!el.checked) return; wrapperConfig[key] = el.value; }
+                    else if (el.type === 'range') wrapperConfig[key] = parseInt(el.value, 10);
+                    else if (el.type === 'color') {
+                        wrapperConfig[key] = el.value.toUpperCase();
+                        const hex = document.querySelector(`[data-cfg-hex="${key}"]`);
+                        if (hex) { hex.value = wrapperConfig[key]; hex.classList.remove('is-invalid'); }
+                    } else wrapperConfig[key] = el.value;
+                    onConfigChanged();
+                });
+                if (el.tagName === 'INPUT' && el.type === 'text') {
+                    el.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+                }
+            });
+
+            // Hex text fields mirror their color pickers
+            document.querySelectorAll('[data-cfg-hex]').forEach(el => {
+                el.addEventListener('input', () => {
+                    let v = el.value.trim();
+                    if (v && v[0] !== '#') v = '#' + v;
+                    const valid = /^#[0-9a-fA-F]{6}$/.test(v);
+                    el.classList.toggle('is-invalid', !valid);
+                    if (!valid) return;
+                    const key = el.dataset.cfgHex;
+                    wrapperConfig[key] = v.toUpperCase();
+                    const picker = document.querySelector(`[data-cfg-key="${key}"]`);
+                    if (picker) picker.value = v;
+                    onConfigChanged();
+                });
+                el.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+            });
+
+            initAccordion();
+
+            document.getElementById('cfgResetBtn').addEventListener('click', () => {
+                wrapperConfig = Object.assign({}, WRAPPER_DEFAULTS);
+                saveWrapperConfig();
+                applyConfigToForm();
+            });
+
+            attestationToggle.addEventListener('change', () => {
+                previewState = attestationToggle.checked ? 'attest' : 'reading';
+                onConfigChanged(false);
+            });
+
+            applyConfigToForm();
+        }
+
+        initWrapperCustomizer();
 
         // Drag and drop event listeners
         ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
@@ -171,11 +1677,11 @@
         }
 
         ['dragenter', 'dragover'].forEach(eventName => {
-            dropZone.addEventListener(eventName, () => dropZone.classList.add('bg-docebo-violet/10', 'border-docebo-violet'), false);
+            dropZone.addEventListener(eventName, () => { dropZone.classList.add('bg-docebo-violet/10', 'border-docebo-violet'); dropZone.setAttribute('data-dragging', 'true'); }, false);
         });
 
         ['dragleave', 'drop'].forEach(eventName => {
-            dropZone.addEventListener(eventName, () => dropZone.classList.remove('bg-docebo-violet/10', 'border-docebo-violet'), false);
+            dropZone.addEventListener(eventName, () => { dropZone.classList.remove('bg-docebo-violet/10', 'border-docebo-violet'); dropZone.removeAttribute('data-dragging'); }, false);
         });
 
         dropZone.addEventListener('drop', (e) => {
@@ -188,6 +1694,57 @@
             handleFiles(e.target.files);
         });
 
+        function formatBytes(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+
+        // The drop zone itself shows whether a file is loaded
+        function showFileLoaded(file, isZip) {
+            dropFileName.textContent = file.name;
+            dropFileMeta.textContent = (isZip ? 'Google Docs web page export (.zip)' : 'HTML file') + ' · ' + formatBytes(file.size);
+            dropEmpty.classList.add('hidden');
+            dropLoaded.classList.remove('hidden');
+            dropLoaded.classList.add('flex');
+            dropZone.setAttribute('data-loaded', 'true');
+            // Replay the check-mark animation on every upload (including replacements)
+            dropCheck.classList.remove('drop-pop');
+            void dropCheck.offsetWidth;
+            dropCheck.classList.add('drop-pop');
+            downloadBtn.disabled = false;
+            generateHint.classList.add('hidden');
+            setLookAndFeelLocked(false);
+        }
+
+        function clearLoadedFile() {
+            previewDocHtml = null;
+            renderDocPreview(null);
+            uploadedFileData = null;
+            fileName = '';
+            fileInput.value = '';
+            dropLoaded.classList.add('hidden');
+            dropLoaded.classList.remove('flex');
+            dropEmpty.classList.remove('hidden');
+            dropZone.setAttribute('data-loaded', 'false');
+            downloadBtn.disabled = true;
+            generateHint.classList.remove('hidden');
+            setLookAndFeelLocked(true);
+        }
+
+        function setLookAndFeelLocked(locked) {
+            const panel = document.getElementById('wrapperPanel');
+            const content = document.getElementById('lfContent');
+            panel.setAttribute('data-locked', locked ? 'true' : 'false');
+            if (locked) content.setAttribute('inert', '');
+            else {
+                content.removeAttribute('inert');
+                previewHeightKey = '';   // fonts/width may have settled while locked
+                previewRenderedState = null;
+                renderPreview();
+            }
+        }
+
         function handleFiles(files) {
             errorContainer.classList.add('hidden');
             
@@ -198,26 +1755,29 @@
             const isHtml = file.name.toLowerCase().endsWith('.html') || file.name.toLowerCase().endsWith('.htm');
             
             if (!isZip && !isHtml) {
+                clearLoadedFile();
                 showError("Please upload a valid .zip or .html file.");
                 return;
             }
             
-            isZipFile = isZip;
-            fileName = file.name;
             const reader = new FileReader();
             
             reader.onload = function(event) {
                 uploadedFileData = event.target.result;
-                fileNameDisplay.innerText = fileName;
-                statusContainer.classList.remove('hidden');
+                isZipFile = isZip;
+                fileName = file.name;
+                showFileLoaded(file, isZip);
+                suggestMaterialName(file.name);
+                loadDocumentTeaser(uploadedFileData, isZip);
             };
             
             reader.onerror = function() {
+                clearLoadedFile();
                 showError("Failed to read the file.");
             };
             
             // Read binary for ZIPs, read text for HTML
-            if (isZipFile) {
+            if (isZip) {
                 reader.readAsArrayBuffer(file);
             } else {
                 reader.readAsText(file);
@@ -227,7 +1787,6 @@
         function showError(msg) {
             errorContainer.innerText = msg;
             errorContainer.classList.remove('hidden');
-            statusContainer.classList.add('hidden');
         }
 
         function getSelectedFormat() {
@@ -235,23 +1794,313 @@
             return selectedOption ? selectedOption.value : 'scorm2004';
         }
 
-        downloadBtn.addEventListener('click', async function() {
-            const oldText = downloadBtn.innerText;
-            downloadBtn.innerText = "Processing...";
-            downloadBtn.disabled = true;
-            downloadBtn.classList.add('opacity-75', 'cursor-not-allowed');
-            
-            const format = getSelectedFormat();
-            const isAttestationEnabled = attestationToggle.checked;
-            
-            await generatePackage(uploadedFileData, fileName, isZipFile, format, isAttestationEnabled);
-            
-            downloadBtn.disabled = false;
-            downloadBtn.classList.remove('opacity-75', 'cursor-not-allowed');
-            downloadBtn.innerText = oldText;
+        // =====================================================================
+        // DELIVERY: download the ZIP, or upload it to the Docebo Central Repository
+        // =====================================================================
+        const UPLOAD_PREFS_KEY = 'scormConverter.uploadTarget.v1';
+        const deliveryToggle = document.getElementById('deliveryToggle');
+        const uploadReveal = document.getElementById('uploadReveal');
+        const uploadFields = document.getElementById('uploadFields');
+        const upUrl = document.getElementById('upUrl');
+        const upToken = document.getElementById('upToken');
+        const upTokenShow = document.getElementById('upTokenShow');
+        const upName = document.getElementById('upName');
+        const upFolder = document.getElementById('upFolder');
+        const uploadStatus = document.getElementById('uploadStatus');
+        const uploadSteps = document.getElementById('uploadSteps');
+        const uploadResult = document.getElementById('uploadResult');
+        const uploadDownloadCopy = document.getElementById('uploadDownloadCopy');
+        let deliveryMode = 'download';
+        let lastPackage = null;
+        let busy = false;
+
+        const UPLOAD_STEPS = [
+            'Get an upload link',
+            'Upload the package',
+            'Start the virus scan',
+            'Wait for processing',
+            'Create the training material'
+        ];
+
+        function generateLabel() {
+            return deliveryMode === 'upload' ? 'Generate & Upload to Docebo' : 'Generate Package (ZIP)';
+        }
+
+        function setDeliveryMode(mode) {
+            deliveryMode = mode;
+            deliveryToggle.querySelectorAll('[data-delivery]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.delivery === mode)));
+            uploadReveal.setAttribute('data-open', String(mode === 'upload'));
+            uploadFields.inert = mode !== 'upload';
+            if (!busy) downloadBtn.innerText = generateLabel();
+            if (mode !== 'upload') uploadStatus.classList.add('hidden');
+        }
+        deliveryToggle.addEventListener('click', e => {
+            const b = e.target.closest('[data-delivery]');
+            if (b && !busy) setDeliveryMode(b.dataset.delivery);
+        });
+        deliveryToggle.addEventListener('keydown', e => {
+            if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || busy) return;
+            e.preventDefault();
+            const next = deliveryMode === 'download' ? 'upload' : 'download';
+            setDeliveryMode(next);
+            deliveryToggle.querySelector(`[data-delivery="${next}"]`).focus();
         });
 
-        async function generatePackage(fileData, originalFileName, isZip, format, attestationEnabled) {
+        upTokenShow.addEventListener('click', () => {
+            const show = upToken.type === 'password';
+            upToken.type = show ? 'text' : 'password';
+            upTokenShow.textContent = show ? 'Hide' : 'Show';
+            upTokenShow.setAttribute('aria-pressed', String(show));
+        });
+
+        // Remember platform URL + folder (never the token)
+        try {
+            const p = JSON.parse(localStorage.getItem(UPLOAD_PREFS_KEY) || 'null');
+            if (p && typeof p === 'object') {
+                if (typeof p.url === 'string') upUrl.value = p.url;
+                if (p.folder !== undefined && p.folder !== null) upFolder.value = String(p.folder);
+            }
+        } catch (e) {}
+        function saveUploadPrefs() {
+            try { localStorage.setItem(UPLOAD_PREFS_KEY, JSON.stringify({ url: upUrl.value.trim(), folder: upFolder.value.trim() })); } catch (e) {}
+        }
+        upUrl.addEventListener('change', saveUploadPrefs);
+        upFolder.addEventListener('change', saveUploadPrefs);
+
+        // Default the material name from the uploaded file until the user edits it
+        upName.addEventListener('input', () => { upName.dataset.touched = 'true'; });
+        function suggestMaterialName(name) {
+            if (upName.dataset.touched === 'true') return;
+            upName.value = (name || '').replace(/\.(zip|html|htm)$/i, '').replace(/[_]+/g, ' ').trim();
+        }
+
+        function normalizePlatformUrl(raw) {
+            let v = (raw || '').trim();
+            if (!v) throw new Error('Enter your platform URL.');
+            if (!/^[a-z]+:\/\//i.test(v)) v = 'https://' + v;
+            let u;
+            try { u = new URL(v); } catch (e) { throw new Error('The platform URL doesn’t look right. Use something like https://yourplatform.docebosaas.com'); }
+            if (u.protocol !== 'https:') throw new Error('The platform URL must start with https://');
+            if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(u.hostname)) throw new Error('The platform URL doesn’t look right. Use something like https://yourplatform.docebosaas.com');
+            return u.origin;   // only the origin is ever used; paths are ignored
+        }
+
+        function readUploadForm() {
+            const origin = normalizePlatformUrl(upUrl.value);
+            const token = (upToken.value || '').trim().replace(/^bearer\s+/i, '');
+            if (!token) throw new Error('Paste an access token.');
+            if (/\s/.test(token)) throw new Error('The access token shouldn’t contain spaces. Paste only the token value.');
+            const name = (upName.value || '').trim();
+            if (!name) throw new Error('Enter a name for the training material.');
+            const folderRaw = (upFolder.value || '').trim();
+            if (!/^\d+$/.test(folderRaw)) throw new Error('Enter the Central Repository folder ID (a whole number).');
+            return { origin, token, name, folderId: parseInt(folderRaw, 10) };
+        }
+
+        function renderUploadSteps(activeIndex, errorIndex) {
+            uploadSteps.innerHTML = '';
+            UPLOAD_STEPS.forEach((label, i) => {
+                const li = document.createElement('li');
+                li.className = 'up-step';
+                li.dataset.status = errorIndex === i ? 'error' : i < activeIndex ? 'done' : i === activeIndex ? 'active' : 'pending';
+                const ico = document.createElement('span');
+                ico.className = 'up-ico';
+                ico.setAttribute('aria-hidden', 'true');
+                const txt = document.createElement('span');
+                txt.textContent = label;
+                li.append(ico, txt);
+                uploadSteps.appendChild(li);
+            });
+        }
+
+        function showUploadResult(ok, title, detail) {
+            uploadResult.innerHTML = '';
+            uploadResult.className = 'mt-3 text-sm ' + (ok ? 'text-docebo-navy' : 'text-[#B4235A]');
+            const strong = document.createElement('strong');
+            strong.textContent = title;
+            uploadResult.appendChild(strong);
+            if (detail) {
+                const p = document.createElement('p');
+                p.className = 'mt-1 text-slate-600';
+                p.textContent = detail;
+                uploadResult.appendChild(p);
+            }
+            uploadResult.classList.remove('hidden');
+            uploadDownloadCopy.textContent = ok ? 'Download a copy of the package' : 'Download the package instead';
+            uploadDownloadCopy.classList.toggle('hidden', !lastPackage);
+        }
+
+        class UploadError extends Error {
+            constructor(message, step) { super(message); this.step = step; }
+        }
+
+        function networkMessage(step, host) {
+            return step === 1
+                ? 'The browser couldn’t send the file to the platform’s storage service. It may not accept uploads from this page (a browser CORS block), or the upload link expired. Download the package and upload it in Docebo instead.'
+                : `The browser couldn’t reach ${host}. Check the URL and your connection. If they’re correct, the platform may not accept requests from this page (a browser CORS block). Download the package and upload it in Docebo instead.`;
+        }
+
+        async function apiCall(ctx, step, method, path, body) {
+            let res;
+            try {
+                res = await fetch(ctx.origin + path, {
+                    method,
+                    headers: Object.assign({ 'Authorization': 'Bearer ' + ctx.token, 'Accept': 'application/json' },
+                                           body ? { 'Content-Type': 'application/json' } : {}),
+                    body: body ? JSON.stringify(body) : undefined,
+                    credentials: 'omit',
+                    cache: 'no-store'
+                });
+            } catch (e) {
+                throw new UploadError(networkMessage(step, new URL(ctx.origin).host), step);
+            }
+            let json = null;
+            try { json = await res.json(); } catch (e) {}
+            if (!res.ok) {
+                const apiMsg = json && (json.message || (Array.isArray(json.errors) && json.errors[0] && (json.errors[0].message || json.errors[0])) || json.error_description || json.error);
+                let msg;
+                if (res.status === 401) msg = 'The access token was rejected. It may be expired or copied incorrectly.';
+                else if (res.status === 403) msg = 'The token’s user isn’t allowed to do this. Use a Superadmin, or a Power User with Central Repository permissions.';
+                else if (res.status === 404) msg = 'The platform didn’t recognize this request. Check that the NEW-UPLOAD-FLOW-V2, TMREPO-NEW-API, and SCORM-UPLOAD-FLOW-V2 toggles are on.';
+                else msg = `The platform returned an error (HTTP ${res.status}).`;
+                if (apiMsg && typeof apiMsg === 'string') msg += ' Platform message: “' + apiMsg.slice(0, 300) + '”';
+                throw new UploadError(msg, step);
+            }
+            return json || {};
+        }
+
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+        async function uploadToCentralRepository(ctx, pkg) {
+            // 1. Presigned URL
+            renderUploadSteps(0);
+            const r1 = await apiCall(ctx, 0, 'GET', '/tmrepo/v1/materials/upload/presigned_url?mimetype=' + encodeURIComponent('application/zip') + '&material_type=scormorg');
+            const d1 = Array.isArray(r1.data) ? r1.data[0] : r1.data;
+            if (!d1 || !d1.upload_url || !d1.filename) throw new UploadError('The platform didn’t return an upload link.', 0);
+            let uploadUrl;
+            try { uploadUrl = new URL(d1.upload_url); } catch (e) { throw new UploadError('The platform returned an invalid upload link.', 0); }
+            if (uploadUrl.protocol !== 'https:') throw new UploadError('The platform returned an upload link that isn’t secure (https).', 0);
+            const uuid = String(d1.filename).replace(/\.[^.]+$/, '');
+
+            // 2. PUT the binary to storage (no Docebo auth on this call)
+            renderUploadSteps(1);
+            let put;
+            try {
+                put = await fetch(uploadUrl.href, { method: 'PUT', headers: { 'Content-Type': 'application/zip' }, body: pkg.blob, credentials: 'omit' });
+            } catch (e) { throw new UploadError(networkMessage(1), 1); }
+            if (!put.ok) throw new UploadError(`The storage service rejected the upload (HTTP ${put.status}). The upload link may have expired. Try again.`, 1);
+
+            // 3. Start the scan
+            renderUploadSteps(2);
+            await apiCall(ctx, 2, 'POST', '/tmrepo/v1/materials/upload/scan', { material_type: 'scormorg', uuid: uuid });
+
+            // 4. Poll until done (up to ~5 minutes)
+            renderUploadSteps(3);
+            let status = '';
+            for (let i = 0; i < 100; i++) {
+                const r4 = await apiCall(ctx, 3, 'GET', '/tmrepo/v1/materials/uploads?uuid=' + encodeURIComponent(uuid));
+                const ups = (r4.data && r4.data.uploads) || [];
+                const mine = ups.find(u => u && u.uuid === uuid) || ups[0];
+                status = String((mine && mine.status) || '').toLowerCase();
+                if (status === 'done') break;
+                if (/fail|error|infect|reject|invalid/.test(status)) {
+                    throw new UploadError(`The platform couldn’t process the package (status: “${status}”). It may have failed the virus scan or package checks.`, 3);
+                }
+                await sleep(3000);
+            }
+            if (status !== 'done') throw new UploadError('Processing is taking longer than 5 minutes. Check Training Materials in the platform later, or try again.', 3);
+
+            // 5. Create the training material
+            renderUploadSteps(4);
+            const r5 = await apiCall(ctx, 4, 'POST', '/tmrepo/v1/materials', {
+                material_type: 'scormorg',
+                name: ctx.name,
+                folder_id: ctx.folderId,
+                material_details: { score_calculation: 'last_test', path: uuid }
+            });
+            renderUploadSteps(UPLOAD_STEPS.length);
+            const d5 = (r5 && r5.data) || {};
+            return { id: d5.id || d5.material_id || d5.id_material || null };
+        }
+
+        uploadDownloadCopy.addEventListener('click', () => { if (lastPackage) triggerDownload(lastPackage); });
+
+        function triggerDownload(pkg) {
+            const url = URL.createObjectURL(pkg.blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = pkg.zipName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function flashSuccess(text) {
+            downloadBtn.innerText = text;
+            downloadBtn.classList.replace('bg-docebo-violet', 'bg-docebo-green');
+            downloadBtn.classList.replace('hover:bg-docebo-navy', 'hover:bg-docebo-green');
+            downloadBtn.classList.replace('text-white', 'text-docebo-navy');
+            setTimeout(() => {
+                downloadBtn.classList.replace('bg-docebo-green', 'bg-docebo-violet');
+                downloadBtn.classList.replace('hover:bg-docebo-green', 'hover:bg-docebo-navy');
+                downloadBtn.classList.replace('text-docebo-navy', 'text-white');
+                if (!busy) downloadBtn.innerText = generateLabel();
+            }, 3000);
+        }
+
+        downloadBtn.addEventListener('click', async function() {
+            if (!uploadedFileData || busy) return;
+            errorContainer.classList.add('hidden');
+
+            let ctx = null;
+            if (deliveryMode === 'upload') {
+                try { ctx = readUploadForm(); }
+                catch (e) { showError(e.message); return; }
+                saveUploadPrefs();
+            }
+
+            busy = true;
+            downloadBtn.innerText = deliveryMode === 'upload' ? 'Uploading…' : 'Processing…';
+            downloadBtn.disabled = true;
+            downloadBtn.classList.add('opacity-75', 'cursor-not-allowed');
+            uploadFields.inert = true;
+
+            const format = getSelectedFormat();
+            const isAttestationEnabled = attestationToggle.checked;
+            const wrapperTheme = buildWrapperTheme(wrapperConfig, isAttestationEnabled);
+            const pkg = await generatePackage(uploadedFileData, fileName, isZipFile, format, isAttestationEnabled, wrapperTheme);
+            lastPackage = pkg;
+
+            let succeeded = false;
+            if (pkg && deliveryMode === 'download') {
+                triggerDownload(pkg);
+                succeeded = 'Downloaded!';
+            } else if (pkg && ctx) {
+                uploadStatus.classList.remove('hidden');
+                uploadResult.classList.add('hidden');
+                uploadDownloadCopy.classList.add('hidden');
+                try {
+                    const res = await uploadToCentralRepository(ctx, pkg);
+                    showUploadResult(true, `“${ctx.name}” was added to the Central Repository.`,
+                        `Folder ${ctx.folderId}${res.id ? ' · Training material ID ' + res.id : ''}. Find it in the platform under Content › Training materials, and preview it before adding it to a course.`);
+                    succeeded = 'Uploaded!';
+                } catch (e) {
+                    const step = e instanceof UploadError ? e.step : 0;
+                    renderUploadSteps(step, step);
+                    showUploadResult(false, 'Upload didn’t finish.', e.message);
+                }
+            }
+
+            busy = false;
+            downloadBtn.disabled = false;
+            downloadBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+            uploadFields.inert = deliveryMode !== 'upload';
+            downloadBtn.innerText = generateLabel();
+            if (succeeded) flashSuccess(succeeded);
+        });
+
+        async function generatePackage(fileData, originalFileName, isZip, format, attestationEnabled, wrapperTheme) {
             try {
                 const scormZip = new JSZip();
                 
@@ -305,6 +2154,11 @@ var scorm = {
     complete: function() {
         if (this.isCompleted) return;
         try { if (this.apiHandle) { this.apiHandle.SetValue("cmi.completion_status", "completed"); this.apiHandle.SetValue("cmi.success_status", "passed"); this.apiHandle.SetValue("cmi.score.scaled", "1.0"); this.apiHandle.SetValue("cmi.score.raw", "100"); this.apiHandle.SetValue("cmi.exit", "normal"); this.apiHandle.Commit(""); this.apiHandle.Terminate(""); this.isCompleted = true; } } catch (e) {}
+    },
+    // Learner declined the attestation: attempt finished, success status failed
+    fail: function() {
+        if (this.isCompleted) return;
+        try { if (this.apiHandle) { this.apiHandle.SetValue("cmi.completion_status", "completed"); this.apiHandle.SetValue("cmi.success_status", "failed"); this.apiHandle.SetValue("cmi.score.scaled", "0"); this.apiHandle.SetValue("cmi.score.raw", "0"); this.apiHandle.SetValue("cmi.exit", "normal"); this.apiHandle.Commit(""); this.apiHandle.Terminate(""); this.isCompleted = true; } } catch (e) {}
     }
 };`;
                     scormZip.file("imsmanifest.xml", `<?xml version="1.0" standalone="no" ?>
@@ -329,6 +2183,11 @@ var scorm = {
     complete: function() {
         if (this.isCompleted) return;
         try { if (this.apiHandle) { this.apiHandle.LMSSetValue("cmi.core.lesson_status", "passed"); this.apiHandle.LMSSetValue("cmi.core.score.raw", "100"); this.apiHandle.LMSCommit(""); this.apiHandle.LMSFinish(""); this.isCompleted = true; } } catch (e) {}
+    },
+    // Learner declined the attestation
+    fail: function() {
+        if (this.isCompleted) return;
+        try { if (this.apiHandle) { this.apiHandle.LMSSetValue("cmi.core.lesson_status", "failed"); this.apiHandle.LMSSetValue("cmi.core.score.raw", "0"); this.apiHandle.LMSCommit(""); this.apiHandle.LMSFinish(""); this.isCompleted = true; } } catch (e) {}
     }
 };`;
                     scormZip.file("imsmanifest.xml", `<?xml version="1.0" standalone="no" ?>
@@ -353,142 +2212,68 @@ var scorm = {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Google+Sans+Code:ital,wght,MONO@0,300..800,1;1,300..800,1&family=Special+Gothic+Expanded+One&display=swap" rel="stylesheet">
 <style>
-    body { 
-        font-family: 'Figtree', sans-serif !important; 
+    body { ${wrapperTheme.contentFont ? `
+        font-family: ${wrapperTheme.bodyFont.stack} !important;` : ''}
         padding-bottom: 120px !important; 
     }
 </style>
 </he` + `ad>`;
-                
-                const attestationHtmlBlock = attestationEnabled ? `
-<div id="scorm-attestation-footer" style="display:none; position:fixed; bottom:0; left:0; width:100%; background: linear-gradient(to bottom right, #DBF2FF, #E9D7FF, #FFD1F0); border-top:4px solid #7E2EE9; box-shadow: 0 -5px 20px rgba(0,0,0,0.15); z-index:99998; padding: 20px 30px; box-sizing: border-box; justify-content: center;">
-    <div style="max-width: 1200px; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 20px;">
-        <p style="font-size: 16px; color: #2A2923; margin: 0; line-height: 1.4; flex: 1; font-family: 'Figtree', sans-serif !important;">
-            <strong>Attestation:</strong> I have read the preceding document in its entirety and fully understand the contents therein.
-        </p>
-        <button id="scorm-agree-btn" onclick="agreeAttestation()" style="background:#7E2EE9; color:white; border:none; padding:12px 28px; border-radius:8px; cursor:pointer; font-size: 15px; font-weight: bold; text-transform:uppercase; transition: background 0.3s; white-space: nowrap; font-family: 'Special Gothic Expanded One', sans-serif !important; letter-spacing: 0.5px;">I Agree</button>
-    </div>
-</div>` : '';
 
+                // Wrapper styles + markup live in the body so they still work if the document has no <head>
                 const completionUI = `
-<div id="scorm-progress-container" style="position:fixed; top:0; left:0; width:100%; height:6px; background-color:#E1DBD2; z-index:999999;">
-    <div id="scorm-progress-bar" style="height:100%; width:0%; background-color:#7E2EE9; transition: width 0.1s;"></div>
-</div>
-
-${attestationHtmlBlock}
-
-<div id="scorm-complete-box" style="position:fixed; bottom:20px; right:20px; background:white; padding:18px; border:1px solid #E6DACB; border-radius:10px; box-shadow: 0 10px 20px rgba(0,0,0,0.1); z-index:99999; font-family: 'Figtree', sans-serif !important; width: 280px; box-sizing: border-box; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);">
-    <div id="scorm-box-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; transition: margin 0.2s;">
-        <span id="scorm-status-label" style="font-size: 11px; font-weight: 700; color: #807874; text-transform: uppercase; letter-spacing: 0.5px; margin: 0; font-family: 'Figtree', sans-serif !important;">Status</span>
-        <button onclick="toggleScormBox()" title="Minimize/Maximize" style="background: none; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 4px; border-radius: 4px; transition: background 0.2s;" onmouseover="this.style.background='#F6F5F2'" onmouseout="this.style.background='transparent'">
-            <svg id="scorm-toggle-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#807874" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 9l-7 7-7-7"/></svg>
-        </button>
-    </div>
-    
-    <div id="scorm-box-content" style="display: block;">
-        <div style="height: 50px; display: flex; align-items: center; margin-bottom: 8px;">
-            <p id="scorm-status-msg" style="margin: 0; font-size: 14px; color: #2A2923; font-weight: 500; font-family: 'Figtree', sans-serif !important; line-height: 1.4;">Please review all content below.</p>
-        </div>
-        <button id="scorm-complete-btn" onclick="triggerCompletion()" disabled style="background:#E1DBD2; color:#807874; border:none; padding:12px 16px; border-radius:6px; cursor:not-allowed; font-weight:bold; width: 100%; transition: all 0.3s; font-family: 'Special Gothic Expanded One', sans-serif !important; text-transform: uppercase; letter-spacing: 0.5px;">Locked</button>
-    </div>
-</div>
+<!-- SCORM Wrapper UI -->${wrapperTheme.fontsHref ? `
+<link href="${wrapperTheme.fontsHref}" rel="stylesheet">` : ''}
+<style>${buildWrapperCss(wrapperTheme)}
+</style>
+${buildWrapperHtml(wrapperTheme)}
 \n` + scriptOpen + `\n` + scormJs + `\n
-    var isButtonActive = false;
-    var attestationRequired = ${attestationEnabled};
-    var attestationAgreed = false;
-    var scormBoxMinimized = false;
-    var hasAutoExpanded = false;
+    var UI = ${safeJson(wrapperTheme.ui)};
+    var scwState = 'reading';
+    var scwAutoExpanded = false;
 
-    function toggleScormBox() {
-        var box = document.getElementById('scorm-complete-box');
-        var content = document.getElementById('scorm-box-content');
-        var icon = document.getElementById('scorm-toggle-icon');
-        var label = document.getElementById('scorm-status-label');
-        var header = document.getElementById('scorm-box-header');
-        
-        scormBoxMinimized = !scormBoxMinimized;
-        
-        if (scormBoxMinimized) {
-            content.style.display = 'none';
-            label.style.display = 'none';
-            header.style.marginBottom = '0';
-            box.style.width = 'auto';
-            box.style.padding = '8px';
-            icon.innerHTML = '<path d="M5 15l7-7 7 7"/>';
-        } else {
-            content.style.display = 'block';
-            label.style.display = 'block';
-            header.style.marginBottom = '12px';
-            box.style.width = '280px';
-            box.style.padding = '18px';
-            icon.innerHTML = '<path d="M19 9l-7 7-7-7"/>';
+    ${scwNextState.toString()}
+
+    ${scwRender.toString()}
+
+    ${scwToggleBox.toString()}
+
+    function scwPadBody() {
+        var footer = document.querySelector('[data-scw="footer"]');
+        if (footer && footer.getAttribute('data-visible') === 'true') {
+            document.body.style.setProperty('padding-bottom', Math.max(120, footer.offsetHeight + 40) + 'px', 'important');
         }
     }
 
-    function expandScormBox() {
-        if (scormBoxMinimized) {
-            toggleScormBox();
+    function scwGo(next) {
+        if (next.effect === 'complete') scorm.complete();
+        else if (next.effect === 'fail') scorm.fail();
+        scwState = next.state;
+        scwRender(document, scwState, UI);
+        scwPadBody();
+        if (!scwAutoExpanded && (scwState === 'attest' || scwState === 'ready')) {
+            var box = document.querySelector('[data-scw="box"]');
+            if (box) box.setAttribute('data-min', 'false');
+            scwAutoExpanded = true;
+            scwRender(document, scwState, UI);
         }
     }
 
-    function agreeAttestation() {
-        attestationAgreed = true;
-        var agreeBtn = document.getElementById('scorm-agree-btn');
-        if (agreeBtn) {
-            agreeBtn.innerText = 'AGREED ✓';
-            agreeBtn.style.backgroundColor = '#54FA77';
-            agreeBtn.style.color = '#06065D';
-            agreeBtn.disabled = true;
-            agreeBtn.style.cursor = 'default';
-        }
-        activateCompleteButton();
-    }
-
-    function activateCompleteButton() {
-        isButtonActive = true;
-        var btn = document.getElementById('scorm-complete-btn');
-        var msg = document.getElementById('scorm-status-msg');
-        if (btn) {
-            btn.disabled = false;
-            btn.style.backgroundColor = '#7E2EE9'; // Updated to match attestation button
-            btn.style.color = 'white';
-            btn.style.cursor = 'pointer';
-            btn.innerText = 'MARK COMPLETE';
-        }
-        if (msg) msg.innerText = 'You may now complete the course.';
-        
-        if (!hasAutoExpanded) {
-            expandScormBox();
-            hasAutoExpanded = true;
-        }
-    }
-
-    function triggerCompletion() {
-        if (!isButtonActive) return;
-        if (typeof scorm === 'undefined') {
+    function scwAction(action) {
+        var next = scwNextState(scwState, action, UI);
+        if (!next) return;
+        if (next.effect && typeof scorm === 'undefined') {
             alert("Error: Script block failed to load. Please contact support.");
             return;
         }
-        scorm.complete();
-        var btn = document.getElementById('scorm-complete-btn');
-        var msg = document.getElementById('scorm-status-msg');
-        if (btn) { 
-            btn.innerText='COMPLETED!'; 
-            btn.style.backgroundColor='#54FA77'; 
-            btn.style.color='#06065D'; 
-            btn.disabled=true; 
-            btn.style.cursor='default';
-        }
-        if (msg) { 
-            msg.innerText = 'Course marked complete! You can safely close this window.'; 
-            msg.style.color = '#106D24'; 
-        }
+        scwGo(next);
     }
 
-    // Safely load logic
-    window.addEventListener('load', function() { 
-        if (typeof scorm !== 'undefined') scorm.init(); 
-        checkScroll(); 
+    document.addEventListener('click', function(e) {
+        var el = e.target && e.target.closest ? e.target.closest('[data-scw-action]') : null;
+        if (!el) return;
+        var action = el.getAttribute('data-scw-action');
+        if (action === 'toggle') { scwToggleBox(document.querySelector('[data-scw="box"]')); scwRender(document, scwState, UI); return; }
+        scwAction(action);
     });
 
     function checkScroll() {
@@ -501,29 +2286,22 @@ ${attestationHtmlBlock}
         
         if (bodyHeight <= windowSize) scrollPercentage = 100;
 
-        var progressBar = document.getElementById('scorm-progress-bar');
+        var progressBar = document.querySelector('[data-scw="progress-bar"]');
         if (progressBar) progressBar.style.width = scrollPercentage + '%';
 
-        if (isButtonActive || (typeof scorm !== 'undefined' && scorm.isCompleted)) return;
-        
         // Check if user is near the bottom
         if (scrollPercentage >= 99 || Math.round(scrollPosition + windowSize) >= bodyHeight - 100) {
-            if (attestationRequired && !attestationAgreed) {
-                var attFooter = document.getElementById('scorm-attestation-footer');
-                var completeBox = document.getElementById('scorm-complete-box');
-                if (attFooter && attFooter.style.display === 'none') {
-                    attFooter.style.display = 'flex';
-                    if (completeBox) {
-                        completeBox.style.bottom = '110px'; // Move up so it doesn't overlap the footer
-                    }
-                    var msg = document.getElementById('scorm-status-msg');
-                    if (msg) msg.innerText = 'Please confirm the attestation below.';
-                }
-            } else {
-                activateCompleteButton();
-            }
+            scwAction('scrolledToEnd');
         }
     }
+
+    // Render initial texts right away, then start SCORM tracking once the page loads
+    scwRender(document, scwState, UI);
+    window.addEventListener('load', function() { 
+        if (typeof scorm !== 'undefined') scorm.init(); 
+        checkScroll(); 
+    });
+    window.addEventListener('resize', function() { scwRender(document, scwState, UI); scwPadBody(); });
 
     // ACTIVATE BUTTON ON SCROLL TO BOTTOM
     window.addEventListener('scroll', checkScroll);
@@ -548,35 +2326,162 @@ ${attestationHtmlBlock}
                 const originalNameWithoutExt = originalFileName.replace(/\.(zip|html|htm)$/i, '');
                 const zipName = originalNameWithoutExt + "_" + format.toUpperCase() + ".zip";
 
-                const content = await scormZip.generateAsync({type:"blob"});
-                
-                const url = window.URL.createObjectURL(content);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = zipName;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                window.URL.revokeObjectURL(url);
-                
-                // Show success state
-                downloadBtn.innerText = "Downloaded!";
-                downloadBtn.classList.replace('bg-docebo-violet', 'bg-docebo-green');
-                downloadBtn.classList.replace('hover:bg-docebo-navy', 'hover:bg-docebo-green');
-                downloadBtn.classList.replace('text-white', 'text-docebo-navy');
-                
-                setTimeout(() => {
-                    downloadBtn.innerText = "Generate Package (ZIP)";
-                    downloadBtn.classList.replace('bg-docebo-green', 'bg-docebo-violet');
-                    downloadBtn.classList.replace('hover:bg-docebo-green', 'hover:bg-docebo-navy');
-                    downloadBtn.classList.replace('text-docebo-navy', 'text-white');
-                }, 3000);
+                const content = await scormZip.generateAsync({ type: "blob", mimeType: "application/zip" });
+                return { blob: content, zipName: zipName };
             } catch (err) {
                 showError("An error occurred while processing the file: " + err.message);
-                downloadBtn.disabled = false;
-                downloadBtn.innerText = "Generate Package (ZIP)";
+                return null;
             }
         }
+
+        // =====================================================================
+        // GUIDED TOUR
+        // =====================================================================
+        const TOUR_STEPS = [
+            { target: '#appHeader', title: 'Welcome!',
+              body: 'This tool turns a Google Doc into a SCORM package you can upload to Docebo as training material. It adds reading progress, a completion button, and an optional learner attestation.' },
+            { target: '#dropZone', title: '1. Upload your document',
+              body: 'Drop your Google Doc web page export (.zip) or a single .html file here. The box turns green with a check mark once it is loaded.' },
+            { target: '#howToZip', title: 'Need the .zip file?',
+              body: 'Open this for steps to download a Google Doc as a web page (.html, zipped).' },
+            { target: '#formatContainer', title: '2. Choose a SCORM version',
+              body: 'Pick SCORM 2004 3rd Edition or SCORM 1.2, whichever your course setup needs.' },
+            { target: '#attestationRow', title: '3. Add an attestation (optional)',
+              body: 'Require learners to agree to a statement before completing. You can also offer an “I don’t agree” button that reports a failed status to the LMS.' },
+            { target: '#wrapperPanel', title: '4. Customize the look & feel',
+              body: 'After you upload a file, this panel unlocks. Set colors, fonts, and messages. The preview shows the top of your document with the wrapper on it. Click each step to view it, or click {find} next to a setting to see where it applies.' },
+            { target: '#generateArea', title: '5. Generate and upload',
+              body: 'Choose Download ZIP to save the package, or Upload to Docebo to send it straight to your platform’s Central Repository using your platform URL and an access token. Test it in a sandbox course before you roll it out.' }
+        ];
+
+        let tourIndex = 0;
+        let tourRoot = null;
+        let tourReturnFocus = null;
+
+        function startTour() {
+            if (tourRoot) return;
+            tourReturnFocus = document.activeElement;
+            tourIndex = 0;
+            tourRoot = document.createElement('div');
+            tourRoot.className = 'tour-root';
+            tourRoot.innerHTML = `
+                <div class="tour-blocker"></div>
+                <div class="tour-spot"></div>
+                <div class="tour-pop" role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-describedby="tourBody" tabindex="-1">
+                    <div class="flex items-start justify-between gap-3">
+                        <h3 id="tourTitle" class="text-base font-bold text-docebo-navy font-title tracking-wide"></h3>
+                        <button type="button" data-tour="close" class="text-slate-400 hover:text-docebo-navy -mt-1 -mr-1 p-1 rounded" aria-label="Close tour">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+                        </button>
+                    </div>
+                    <p id="tourBody" class="text-sm text-docebo-black mt-2 leading-relaxed"></p>
+                    <div class="flex items-center justify-between mt-4">
+                        <div class="tour-dots" aria-hidden="true"></div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs text-slate-500" data-tour="count"></span>
+                            <button type="button" data-tour="back" class="text-xs font-semibold text-docebo-navy border border-docebo-stone hover:border-docebo-violet rounded-lg px-3 py-1.5">Back</button>
+                            <button type="button" data-tour="next" class="text-xs font-semibold text-white bg-docebo-violet hover:bg-docebo-navy rounded-lg px-3 py-1.5 transition-colors">Next</button>
+                        </div>
+                    </div>
+                </div>`;
+            document.body.appendChild(tourRoot);
+            tourRoot.addEventListener('click', e => {
+                const btn = e.target.closest('[data-tour]');
+                if (!btn) return;
+                const action = btn.getAttribute('data-tour');
+                if (action === 'close') endTour();
+                if (action === 'back') showTourStep(tourIndex - 1);
+                if (action === 'next') tourIndex === TOUR_STEPS.length - 1 ? endTour() : showTourStep(tourIndex + 1);
+            });
+            document.addEventListener('keydown', onTourKey);
+            window.addEventListener('resize', positionTour);
+            window.addEventListener('scroll', positionTour, true);
+            showTourStep(0);
+        }
+
+        function endTour() {
+            if (!tourRoot) return;
+            document.removeEventListener('keydown', onTourKey);
+            window.removeEventListener('resize', positionTour);
+            window.removeEventListener('scroll', positionTour, true);
+            tourRoot.remove();
+            tourRoot = null;
+            if (tourReturnFocus && tourReturnFocus.focus) tourReturnFocus.focus();
+        }
+
+        function onTourKey(e) {
+            if (e.key === 'Escape') { e.preventDefault(); endTour(); }
+            else if (e.key === 'ArrowRight') { e.preventDefault(); if (tourIndex < TOUR_STEPS.length - 1) showTourStep(tourIndex + 1); }
+            else if (e.key === 'ArrowLeft') { e.preventDefault(); if (tourIndex > 0) showTourStep(tourIndex - 1); }
+            else if (e.key === 'Tab') {
+                // Keep keyboard focus inside the tour card
+                const focusables = [...tourRoot.querySelectorAll('.tour-pop button:not([disabled])')];
+                if (!focusables.length) return;
+                const first = focusables[0], last = focusables[focusables.length - 1];
+                if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+                else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+            }
+        }
+
+        function showTourStep(i) {
+            tourIndex = Math.max(0, Math.min(TOUR_STEPS.length - 1, i));
+            const step = TOUR_STEPS[tourIndex];
+            const target = document.querySelector(step.target);
+            tourRoot.querySelector('#tourTitle').textContent = step.title;
+            // Tour copy is static; escape it, then swap in the real find icon
+            tourRoot.querySelector('#tourBody').innerHTML = escapeHtml(step.body).replace('{find}',
+                '<span class="inline-flex items-center justify-center w-5 h-5 rounded-full align-middle text-docebo-violet bg-docebo-violet/10" role="img" aria-label="target icon">' +
+                '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path stroke-linecap="round" d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></span>');
+            tourRoot.querySelector('[data-tour="count"]').textContent = `${tourIndex + 1} of ${TOUR_STEPS.length}`;
+            tourRoot.querySelector('[data-tour="back"]').disabled = tourIndex === 0;
+            tourRoot.querySelector('[data-tour="back"]').classList.toggle('invisible', tourIndex === 0);
+            tourRoot.querySelector('[data-tour="next"]').textContent = tourIndex === TOUR_STEPS.length - 1 ? 'Finish' : 'Next';
+            tourRoot.querySelector('.tour-dots').innerHTML =
+                TOUR_STEPS.map((_, n) => `<span class="tour-dot" data-active="${n === tourIndex}"></span>`).join('');
+            if (target) target.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion.matches ? 'auto' : 'smooth' });
+            positionTour();
+            // Re-position once smooth scrolling settles
+            setTimeout(positionTour, 350);
+            tourRoot.querySelector('[data-tour="next"]').focus();
+        }
+
+        function positionTour() {
+            if (!tourRoot) return;
+            const step = TOUR_STEPS[tourIndex];
+            const target = document.querySelector(step.target);
+            const spot = tourRoot.querySelector('.tour-spot');
+            const pop = tourRoot.querySelector('.tour-pop');
+            const vw = window.innerWidth, vh = window.innerHeight, pad = 8, gap = 14, margin = 16;
+            if (!target) return;
+
+            const r = target.getBoundingClientRect();
+            // Clip the spotlight to the viewport for very tall targets
+            const top = Math.max(margin / 2, r.top - pad), bottom = Math.min(vh - margin / 2, r.bottom + pad);
+            spot.style.top = top + 'px';
+            spot.style.left = (r.left - pad) + 'px';
+            spot.style.width = (r.width + pad * 2) + 'px';
+            spot.style.height = Math.max(0, bottom - top) + 'px';
+
+            const pw = pop.offsetWidth, ph = pop.offsetHeight;
+            const clampX = x => Math.min(vw - pw - margin, Math.max(margin, x));
+            const clampY = y => Math.min(vh - ph - margin, Math.max(margin, y));
+            let x, y;
+            if (r.right + pad + gap + pw <= vw - margin) {            // right
+                x = r.right + pad + gap; y = clampY(r.top);
+            } else if (r.left - pad - gap - pw >= margin) {           // left
+                x = r.left - pad - gap - pw; y = clampY(r.top);
+            } else if (r.bottom + pad + gap + ph <= vh - margin) {    // below
+                x = clampX(r.left); y = r.bottom + pad + gap;
+            } else if (r.top - pad - gap - ph >= margin) {            // above
+                x = clampX(r.left); y = r.top - pad - gap - ph;
+            } else {                                                  // overlap, centered near the bottom
+                x = clampX((vw - pw) / 2); y = clampY(vh - ph - margin * 2);
+            }
+            pop.style.left = x + 'px';
+            pop.style.top = y + 'px';
+        }
+
+        document.getElementById('tourBtn').addEventListener('click', startTour);
     </script>
 </body>
 </html>
