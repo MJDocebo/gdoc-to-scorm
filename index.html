@@ -122,7 +122,7 @@
         .scw-preview { --scw-pos: absolute; --scw-box-w: 250px; position: relative; overflow: hidden; isolation: isolate; }
         .scw-preview-doc { padding: 26px 22px; }
         /* Real document teaser behind the wrapper preview (scaled to 75%) */
-        .scw-preview-frame { position: absolute; top: 0; left: 0; width: 133.334%; height: 133.334%; transform: scale(0.75); transform-origin: 0 0; border: 0; background: #fff; pointer-events: none; }
+        .scw-preview-frame { position: absolute; top: 0; left: 0; width: calc(133.334% / var(--pz, 1)); height: calc(133.334% / var(--pz, 1)); transform: scale(calc(0.75 * var(--pz, 1))); transform-origin: 0 0; border: 0; background: #fff; pointer-events: none; }
 
         /* "Find in preview" buttons and highlight rings */
         /* Docebo brand typography (app UI only; the package has its own fonts)
@@ -486,6 +486,12 @@
                 <input id="linksNewTab" type="checkbox" checked class="w-4 h-4 rounded cursor-pointer accent-docebo-violet">
                 <label for="linksNewTab" class="ml-2 text-sm font-semibold text-docebo-navy cursor-pointer">Open links in a new tab</label>
                 <span class="info-tip"><button type="button" class="info-tip-btn" aria-label="About opening links" aria-describedby="tipLinks"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></button><span role="tooltip" id="tipLinks" class="info-tip-body">Links in the document open in a new browser tab, so learners stay in the course. Without this, Docebo shows a “You are about to leave Docebo” page. Works for Google Docs, Word, and PDF links. Google Docs redirect links are also replaced with their real address.</span></span>
+            </div>
+
+            <div id="zoomRow" class="flex items-center pt-4 mt-4 border-t border-docebo-bg">
+                <input id="zoomControls" type="checkbox" class="w-4 h-4 rounded cursor-pointer accent-docebo-violet">
+                <label for="zoomControls" class="ml-2 text-sm font-semibold text-docebo-navy cursor-pointer">Show zoom controls</label>
+                <span class="info-tip"><button type="button" class="info-tip-btn" aria-label="About zoom controls" aria-describedby="tipZoom"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></button><span role="tooltip" id="tipZoom" class="info-tip-body">Adds small − and + buttons at the top of the page, so learners can make the document bigger, up to 200%. They stay in view while scrolling. Only the document grows. Docebo’s player and the status box stay the same size. Learners can’t zoom below 100%, so zooming out can’t skip scrolling to the end.</span></span>
             </div>
 
             <div id="rulesRow" class="flex items-start gap-3 pt-4 mt-4 border-t border-docebo-bg">
@@ -1092,8 +1098,8 @@
         function saveRules() { try { localStorage.setItem(RULES_KEY, JSON.stringify(completionRules)); } catch (e) {} }
         const PKG_OPTS_KEY = 'scormConverter.packageOptions.v1';
         let packageOptions = (() => {
-            try { const o = JSON.parse(localStorage.getItem(PKG_OPTS_KEY) || 'null'); return { linksNewTab: !(o && o.linksNewTab === false) }; }
-            catch (e) { return { linksNewTab: true }; }
+            try { const o = JSON.parse(localStorage.getItem(PKG_OPTS_KEY) || 'null'); return { linksNewTab: !(o && o.linksNewTab === false), zoomControls: !!(o && o.zoomControls === true) }; }
+            catch (e) { return { linksNewTab: true, zoomControls: false }; }
         })();
         function savePackageOptions() { try { localStorage.setItem(PKG_OPTS_KEY, JSON.stringify(packageOptions)); } catch (e) {} }
         const bundleRow = document.getElementById('bundleRow');
@@ -1272,7 +1278,7 @@
         }
 
         // Normalize the raw config into safe, ready-to-use values
-        function buildWrapperTheme(cfg, attestationEnabled) {
+        function buildWrapperTheme(cfg, attestationEnabled, opts) {
             const d = WRAPPER_DEFAULTS;
             const t = {};
             COLOR_KEYS.forEach(k => { t[k] = safeColor(cfg[k], d[k]); });
@@ -1299,6 +1305,7 @@
             // Plain data handed to the runtime (preview and package)
             t.ui = {
                 attestation: attestation,
+                zoom: !!(opts && opts.zoomControls),
                 mode: attestation && cfg.completionMode === 'agreeCompletes' ? 'agreeCompletes' : 'separate',
                 decline: decline,
                 declineConfirm: decline && !!cfg.declineConfirm,
@@ -1397,10 +1404,11 @@
             try { o = data ? JSON.parse(data) : null; } catch (e) { o = null; }
             if (o && typeof o === 'object' && o.v === 1) {
                 var p = Number(o.p), t = Number(o.t);
-                return { p: isFinite(p) ? Math.min(1, Math.max(0, p)) : 0, t: isFinite(t) && t > 0 ? Math.floor(t) : 0, e: !!o.e };
+                var z = Number(o.z);
+                return { p: isFinite(p) ? Math.min(1, Math.max(0, p)) : 0, t: isFinite(t) && t > 0 ? Math.floor(t) : 0, e: !!o.e, z: isFinite(z) && z > 1 ? Math.min(2, z) : 1 };
             }
             var lp = parseFloat(location);
-            if (isFinite(lp) && lp > 0) return { p: Math.min(1, lp), t: 0, e: false };
+            if (isFinite(lp) && lp > 0) return { p: Math.min(1, lp), t: 0, e: false, z: 1 };
             return null;
         }
 
@@ -1461,6 +1469,16 @@
 .scw-label { font-size: 11px; font-weight: 700; color: ${t.muted}; text-transform: uppercase; letter-spacing: 0.5px; font-family: ${body}; }
 .scw-toggle { background: none; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 4px; margin: 0; border-radius: 4px; color: ${t.muted}; }
 .scw-toggle:hover { background: rgba(0,0,0,0.06); }
+.scw-zoombar { position: ${pos}; top: ${(t.showProgress ? t.progressHeight : 0) + 10}px; right: 16px; z-index: 99999; display: flex; align-items: center; gap: 1px; padding: 2px; background: ${t.boxBg}; border: 1px solid ${t.boxBorder}; border-radius: 999px; box-shadow: 0 1px 4px rgba(0,0,0,0.10); opacity: 0.8; transition: opacity 0.15s; }
+.scw-zoombar:hover, .scw-zoombar:focus-within { opacity: 1; }
+@media print { .scw-zoombar { display: none; } }
+.scw-zoom-btn { background: none; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; margin: 0; border-radius: 999px; color: ${t.muted}; }
+.scw-zoom-btn:hover:not(:disabled) { background: rgba(0,0,0,0.06); }
+.scw-zoom-btn:disabled { opacity: 0.35; cursor: default; }
+.scw-zoom-btn:focus-visible { outline: 2px solid ${t.accent}; outline-offset: 1px; }
+.scw-zoom-btn svg { display: block; }
+.scw-zoom-val { min-width: 3.1em; text-align: center; font-size: 11px; font-weight: 700; color: ${t.muted}; font-family: ${body}; font-variant-numeric: tabular-nums; }
+.scw-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 .scw-toggle svg { display: block; transition: transform 0.2s; }
 .scw-msg-wrap { min-height: 50px; display: flex; align-items: center; margin-bottom: 8px; }
 .scw-msg { margin: 0 !important; padding: 0 !important; font-size: 14px !important; font-weight: 500; line-height: 1.4 !important; color: ${t.text} !important; font-family: ${body}; }
@@ -1477,7 +1495,7 @@
 .scw-box[data-min="true"] .scw-label, .scw-box[data-min="true"] .scw-box-content { display: none; }
 .scw-box[data-min="true"] .scw-toggle svg { transform: rotate(180deg); }
 @media (max-width: 600px) { .scw-footer { padding: 16px; } .scw-actions { width: 100%; } .scw-actions .scw-btn { flex: 1 1 auto; } }
-@media (prefers-reduced-motion: reduce) { .scw-progress-bar, .scw-btn, .scw-box, .scw-toggle svg { transition: none; } }`;
+@media (prefers-reduced-motion: reduce) { .scw-progress-bar, .scw-btn, .scw-box, .scw-toggle svg, .scw-zoombar { transition: none; } }`;
         }
 
         // ---- Shared markup (preview + package). Texts are filled in by scwRender. ----
@@ -1502,6 +1520,13 @@
 </div>`;
             }
             const hideButton = ui.attestation && ui.mode === 'agreeCompletes';
+            const zoomIcon = d => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="${d}"/></svg>`;
+            const zoom = ui.zoom
+                ? `<div class="scw-zoombar" data-scw="zoombar" data-doc2scorm="zoom" role="group" aria-label="Text size">` +
+                  `<button type="button" class="scw-zoom-btn" data-scw="zoom-out" data-scw-action="zoomOut" title="Smaller text" aria-label="Smaller text" disabled>${zoomIcon('M5 12h14')}</button>` +
+                  `<span class="scw-zoom-val" aria-live="polite" aria-atomic="true"><span class="scw-sr">Text size </span><span data-scw="zoom-val">100%</span></span>` +
+                  `<button type="button" class="scw-zoom-btn" data-scw="zoom-in" data-scw-action="zoomIn" title="Larger text" aria-label="Larger text">${zoomIcon('M12 5v14M5 12h14')}</button></div>`
+                : '';
             const box = `
 <div class="scw-box" data-scw="box" data-doc2scorm="status" data-min="false" data-hide-button="${hideButton}">
     <div class="scw-box-header">
@@ -1515,7 +1540,7 @@
         <button type="button" class="scw-btn scw-complete" data-scw="complete" data-scw-action="complete" disabled></button>
     </div>
 </div>`;
-            return progress + footer + box;
+            return progress + zoom + footer + box;
         }
 
         // =====================================================================
@@ -1585,6 +1610,50 @@
         function scwToggleBox(box) {
             if (!box) return;
             box.setAttribute('data-min', box.getAttribute('data-min') === 'true' ? 'false' : 'true');
+        }
+
+        // Zoom: 100% to 200%. Never below 100%, so zooming out can't skip the scroll-to-end rule.
+        function scwZoomNext(z, dir) {
+            var levels = [1, 1.1, 1.25, 1.5, 1.75, 2];
+            z = Number(z);
+            if (!isFinite(z)) z = 1;
+            var i = 0;
+            for (var k = 0; k < levels.length; k++) if (levels[k] <= z + 0.001) i = k;
+            i = Math.max(0, Math.min(levels.length - 1, i + (dir || 0)));
+            return levels[i];
+        }
+        function scwShowZoom(root, z) {
+            var val = root.querySelector('[data-scw="zoom-val"]');
+            if (val) val.textContent = Math.round(z * 100) + '%';
+            var out = root.querySelector('[data-scw="zoom-out"]'), inn = root.querySelector('[data-scw="zoom-in"]');
+            if (out) out.disabled = z <= 1;
+            if (inn) inn.disabled = z >= 2;
+        }
+        // Scales only the document: the status box, progress bar, footer and Docebo's player keep their size
+        function scwApplyZoom(doc, z) {
+            var body = doc.body;
+            if (!body) return;
+            var on = z > 1.001;
+            var win = doc.defaultView;
+            if (body.scwMaxW === undefined) {
+                var mw = win && win.getComputedStyle ? win.getComputedStyle(body).maxWidth : 'none';
+                body.scwMaxW = /px$/.test(mw) ? parseFloat(mw) : 0;   // Google Docs pages cap the width
+            }
+            var kids = body.children;
+            for (var i = 0; i < kids.length; i++) {
+                var el = kids[i];
+                if (el.hasAttribute('data-doc2scorm') || /^(SCRIPT|STYLE|LINK|META|NOSCRIPT|TEMPLATE)$/i.test(el.tagName)) continue;
+                if (/(^|\s)pdf-doc(\s|$)/.test(String(el.className))) {
+                    // PDF pages are images: widen the column so pages can grow past the window (scroll sideways)
+                    if (!el.style.width) el.scwBaseW = el.offsetWidth;
+                    el.style.maxWidth = on ? 'none' : '';
+                    el.style.boxSizing = on ? 'border-box' : '';
+                    el.style.width = on ? Math.round(el.scwBaseW * z) + 'px' : '';
+                    continue;
+                }
+                el.style.zoom = on ? String(z) : '';   // text grows and rewraps
+            }
+            if (body.scwMaxW) body.style.maxWidth = on ? Math.round(body.scwMaxW * z) + 'px' : '';
         }
 
         // ---- Live preview ----
@@ -1696,8 +1765,9 @@
             });
         }
 
+        let previewZoom = 1;
         function renderPreview() {
-            const theme = buildWrapperTheme(wrapperConfig, attestationToggle.checked);
+            const theme = buildWrapperTheme(wrapperConfig, attestationToggle.checked, packageOptions);
             const states = availablePreviewStates(theme.ui);
             if (states.indexOf(previewState) === -1) previewState = theme.ui.attestation ? 'attest' : 'reading';
 
@@ -1733,6 +1803,7 @@
                 void previewEl.offsetHeight;               // commit final positions before re-enabling transitions
                 previewEl.classList.remove('scw-measuring');
             }
+            applyPreviewZoom();
             renderFlow(theme.ui);
         }
 
@@ -1747,13 +1818,22 @@
             previewResizeTimer = setTimeout(renderPreview, 120);
         });
 
+        // Preview zoom: scale the (sandboxed) document frame, no reload
+        function applyPreviewZoom() {
+            if (!packageOptions.zoomControls) previewZoom = 1;
+            document.getElementById('previewDocFrame').style.setProperty('--pz', String(previewZoom));
+            document.getElementById('previewMockDoc').style.zoom = previewZoom > 1 ? String(previewZoom) : '';
+            scwShowZoom(previewMount, previewZoom);
+        }
+
         // Clicking buttons inside the preview follows the same state machine as the package
         previewMount.addEventListener('click', e => {
             const el = e.target.closest('[data-scw-action]');
             if (!el) return;
             const action = el.getAttribute('data-scw-action');
             if (action === 'toggle') { scwToggleBox(previewMount.querySelector('[data-scw="box"]')); renderPreview(); return; }
-            const next = scwNextState(previewState, action, buildWrapperTheme(wrapperConfig, attestationToggle.checked).ui);
+            if (action === 'zoomIn' || action === 'zoomOut') { previewZoom = scwZoomNext(previewZoom, action === 'zoomIn' ? 1 : -1); applyPreviewZoom(); return; }
+            const next = scwNextState(previewState, action, buildWrapperTheme(wrapperConfig, attestationToggle.checked, packageOptions).ui);
             if (next) { previewState = next.state; renderPreview(); }
         });
 
@@ -1858,7 +1938,7 @@
         }
 
         function findInPreview(key) {
-            const ui = buildWrapperTheme(wrapperConfig, attestationToggle.checked).ui;
+            const ui = buildWrapperTheme(wrapperConfig, attestationToggle.checked, packageOptions).ui;
             const f = getFindTarget(key, ui, wrapperConfig);
             const states = availablePreviewStates(ui);
             const target = f.state && states.indexOf(f.state) !== -1 ? f.state : previewState;
@@ -1982,7 +2062,7 @@
         function truncate(str, n) { str = String(str || ''); return str.length > n ? str.slice(0, n - 1) + '…' : str; }
 
         function updateSummaries() {
-            const t = buildWrapperTheme(wrapperConfig, attestationToggle.checked);
+            const t = buildWrapperTheme(wrapperConfig, attestationToggle.checked, packageOptions);
             const sw = c => `<span class="cfg-swatch" style="background:${c}"></span>`;
             document.querySelector('[data-cfg-summary="theme"]').innerHTML =
                 sw(t.primary) + sw(t.success) + sw(t.accent) + sw(t.text) + ' ' +
@@ -2683,7 +2763,7 @@
 
         // Same settings for download, upload, and the test player
         function packageTheme(attestationEnabled) {
-            const t = buildWrapperTheme(wrapperConfig, attestationEnabled);
+            const t = buildWrapperTheme(wrapperConfig, attestationEnabled, packageOptions);
             t.rules = completionRules;
             t.linksNewTab = packageOptions.linksNewTab;
             return t;
@@ -3787,7 +3867,7 @@
             downloadJson({
                 type: 'scorm-converter-settings', version: 1, exportedAt: new Date().toISOString(),
                 lookAndFeel: sanitizeLook(wrapperConfig),
-                package: { format: getSelectedFormat(), attestation: attestationToggle.checked, completionRules: completionRules, linksNewTab: packageOptions.linksNewTab },
+                package: { format: getSelectedFormat(), attestation: attestationToggle.checked, completionRules: completionRules, linksNewTab: packageOptions.linksNewTab, zoomControls: packageOptions.zoomControls },
                 delivery: { mode: deliveryMode, platformUrl: upUrl.value.trim(), folderId: folderPick.root ? 'root' : upFolder.value.trim(), folderName: folderPick.name, folderPath: folderPick.path },   // never the token
                 presets: presets.map(p => ({ name: p.name, lookAndFeel: p.config }))
             }, 'scorm-converter-settings.json');
@@ -3815,6 +3895,7 @@
             setAttestation(pkg.attestation === true);
             applyRules(pkg.completionRules);
             setLinksNewTab(pkg.linksNewTab !== false);
+            setZoomControls(pkg.zoomControls === true);
             const del = data.delivery || {};
             if (typeof del.platformUrl === 'string') upUrl.value = del.platformUrl.slice(0, 300);
             if (typeof del.folderId === 'string' || typeof del.folderId === 'number') upFolder.value = /^\d+$/.test(String(del.folderId)) ? String(del.folderId) : '';
@@ -3835,6 +3916,7 @@
             setAttestation(false);
             applyRules(null);
             setLinksNewTab(true);
+            setZoomControls(false);
             upUrl.value = ''; upFolder.value = ''; upToken.value = '';
             folderPick.name = ''; folderPick.path = ''; folderPick.root = false; renderFolderField(); setFolderMode('pick', false, true);
             try { localStorage.removeItem(UPLOAD_PREFS_KEY); } catch (e) {}
@@ -3892,6 +3974,10 @@
         function setLinksNewTab(on) { packageOptions.linksNewTab = on !== false; linksNewTabBox.checked = packageOptions.linksNewTab; savePackageOptions(); }
         linksNewTabBox.checked = packageOptions.linksNewTab;
         linksNewTabBox.addEventListener('change', () => setLinksNewTab(linksNewTabBox.checked));
+        const zoomControlsBox = document.getElementById('zoomControls');
+        function setZoomControls(on) { packageOptions.zoomControls = on === true; zoomControlsBox.checked = packageOptions.zoomControls; savePackageOptions(); renderPreview(); }
+        zoomControlsBox.checked = packageOptions.zoomControls;
+        zoomControlsBox.addEventListener('change', () => setZoomControls(zoomControlsBox.checked));
 
         // ---- Connection summary: collapse URL + token after a successful upload ----
         const connSummary = document.getElementById('connSummary');
@@ -4083,6 +4169,28 @@ ${buildWrapperHtml(wrapperTheme)}
 
     ${scwToggleBox.toString()}
 
+    ${scwZoomNext.toString()}
+
+    ${scwShowZoom.toString()}
+
+    ${scwApplyZoom.toString()}
+
+    // Zoom keeps the reader's place and is remembered in this browser (and in saved progress)
+    var scwZoom = 1;
+    var SCW_ZOOM_KEY = 'doc2scorm.zoom:' + ((window.location && window.location.pathname) || '');
+    function scwSetZoom(z, keepPlace) {
+        if (!UI.zoom) return;
+        var at = scwPos();
+        scwZoom = scwZoomNext(z, 0);
+        scwApplyZoom(document, scwZoom);
+        scwShowZoom(document, scwZoom);
+        if (keepPlace && window.scrollTo) window.scrollTo(window.pageXOffset || 0, Math.round(at * scwScrollMax()));
+        try { localStorage.setItem(SCW_ZOOM_KEY, String(scwZoom)); } catch (e) {}
+    }
+    function scwStoredZoom() {
+        try { return Number(localStorage.getItem(SCW_ZOOM_KEY)) || 1; } catch (e) { return 1; }
+    }
+
     // Render, then show the countdown while the minimum time isn't met yet
     function scwPaint() {
         scwRender(document, scwState, UI);
@@ -4114,7 +4222,9 @@ ${buildWrapperHtml(wrapperTheme)}
         if (!scwTracking || typeof scorm === 'undefined' || !scorm.save) return;
         scwLastSave = new Date().getTime();
         var p = Math.round(scwPos() * 10000) / 10000;
-        scorm.save(RULES.resume ? String(p) : null, JSON.stringify({ v: 1, p: RULES.resume ? p : 0, t: scwElapsed, e: scwReachedEnd ? 1 : 0 }), commit);
+        var data = { v: 1, p: RULES.resume ? p : 0, t: scwElapsed, e: scwReachedEnd ? 1 : 0 };
+        if (scwZoom > 1) data.z = scwZoom;
+        scorm.save(RULES.resume ? String(p) : null, JSON.stringify(data), commit);
     }
 
     function scwPadBody() {
@@ -4153,6 +4263,12 @@ ${buildWrapperHtml(wrapperTheme)}
         if (!el) return;
         var action = el.getAttribute('data-scw-action');
         if (action === 'toggle') { scwToggleBox(document.querySelector('[data-scw="box"]')); scwPaint(); return; }
+        if (action === 'zoomIn' || action === 'zoomOut') {
+            scwSetZoom(scwZoomNext(scwZoom, action === 'zoomIn' ? 1 : -1), true);
+            checkScroll();
+            if (scwTracking) scwSave(false);
+            return;
+        }
         scwAction(action);
     });
 
@@ -4182,6 +4298,7 @@ ${buildWrapperHtml(wrapperTheme)}
     window.addEventListener('load', function() {
         var hasScorm = typeof scorm !== 'undefined';
         if (hasScorm) scorm.init();
+        if (UI.zoom) scwSetZoom(scwStoredZoom(), false);
         var prior = hasScorm && scorm.priorStatus ? scorm.priorStatus() : '';
         if (prior) {
             // Returning after finishing: show the result, send nothing new
@@ -4196,6 +4313,7 @@ ${buildWrapperHtml(wrapperTheme)}
             if (saved) {
                 scwElapsed = saved.t;
                 scwReachedEnd = saved.e;
+                if (UI.zoom && saved.z > 1) scwSetZoom(saved.z, false);
                 if (RULES.resume && saved.p > 0.02 && saved.p < 0.995 && window.scrollTo) window.scrollTo(0, Math.round(saved.p * scwScrollMax()));
             }
         }
