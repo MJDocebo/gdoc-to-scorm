@@ -4233,8 +4233,14 @@
             const bytes = crypto.getRandomValues(new Uint8Array(16));
             const state = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
             const url = buildAuthorizeUrl(doceboCtx, location.origin + location.pathname, state);
-            const w = Math.min(520, screen.availWidth || 520), h = Math.min(680, screen.availHeight || 680);
-            const left = Math.max(0, ((screen.availWidth || w) - w) / 2), top = Math.max(0, ((screen.availHeight || h) - h) / 3);
+            // Wide enough for Docebo's authorize page (buttons side by side), centered over the browser window
+            const sw = screen.availWidth || 1280, sh = screen.availHeight || 800;
+            const w = Math.min(900, sw - 40), h = Math.min(640, sh - 40);
+            const bx = window.screenX ?? window.screenLeft ?? 0, by = window.screenY ?? window.screenTop ?? 0;
+            const ow = window.outerWidth || sw, oh = window.outerHeight || sh;
+            const minX = screen.availLeft || 0, minY = screen.availTop || 0;
+            const left = Math.min(minX + sw - w, Math.max(minX, bx + (ow - w) / 2));
+            const top = Math.min(minY + sh - h, Math.max(minY, by + (oh - h) / 3));
             const win = window.open(url, 'doc2scormConnect', `popup,width=${w},height=${h},left=${Math.round(left)},top=${Math.round(top)}`);
             dcLog('authorize → ' + doceboCtx.origin + '/oauth2/authorize · redirect ' + location.origin + location.pathname);
             if (!win) { dcNote.textContent = 'Your browser blocked the sign-in window. Allow pop-ups for this page, then click Connect again.'; dcLog('pop-up blocked'); return; }
