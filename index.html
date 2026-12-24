@@ -193,6 +193,7 @@
         .toast { position: fixed; left: 50%; bottom: 24px; z-index: 70; transform: translate(-50%, 12px); background: #002B80; color: #fff; font-size: 14px; font-weight: 600; padding: 10px 16px; border-radius: 999px; box-shadow: 0 10px 24px rgba(0, 43, 128, 0.25); opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; max-width: calc(100vw - 32px); }
         .toast[data-show="true"] { opacity: 1; transform: translate(-50%, 0); }
         .toast[data-kind="error"] { background: #B4235A; }
+        html.tour-room body { padding-bottom: 50vh; }
         @media (prefers-reduced-motion: reduce) { .app-menu[data-open="true"], .app-dialog[open] { animation: none; } .toast { transition: none; } }
 
         /* Documents list */
@@ -495,16 +496,7 @@
                 <input id="attestationToggle" type="checkbox" class="w-4 h-4 text-docebo-violet bg-white border-docebo-stone rounded focus:ring-docebo-violet focus:ring-2 cursor-pointer accent-docebo-violet">
                 <label for="attestationToggle" class="ml-2 text-sm font-semibold text-docebo-navy cursor-pointer">Enable Learner Attestation</label>
                 
-                <div class="relative flex items-center ml-2 group">
-                    <svg class="w-4 h-4 text-slate-400 hover:text-docebo-violet cursor-help transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                    <!-- Tooltip -->
-                    <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 w-56 p-2 bg-docebo-navy text-white text-xs rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-10 shadow-lg font-body text-center">
-                        Requires learners to explicitly agree they have read the content before they can mark the package as complete.
-                        <div class="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-docebo-navy"></div>
-                    </div>
-                </div>
+                <span class="info-tip"><button type="button" class="info-tip-btn" aria-label="About learner attestation" aria-describedby="tipAttestation"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></button><span role="tooltip" id="tipAttestation" class="info-tip-body">Requires learners to explicitly agree they have read the content before they can mark the package as complete.</span></span>
             </div>
 
             <div id="linksRow" class="flex items-center pt-4 mt-4 border-t border-docebo-bg">
@@ -576,6 +568,7 @@
                                     <button type="button" id="upTokenShow" class="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-semibold text-docebo-violet hover:text-docebo-navy px-2 py-1" aria-pressed="false">Show</button>
                                 </div>
                             </div>
+                            <button type="button" id="dcUseConnect" class="hidden text-xs font-semibold text-docebo-violet hover:text-docebo-navy">Connect with Docebo instead</button>
                             </div>
                             <div id="folderPickRow">
                                 <span class="cfg-label" id="folderFieldLabel">Central Repository folder</span>
@@ -3355,6 +3348,7 @@
                 icon.appendChild(path); a.appendChild(icon);
                 if (!sameTab) a.setAttribute('aria-label', 'Open the Central Repository (opens in a new tab)');
                 const wrap = document.createElement('div');
+                wrap.className = 'flex justify-center';
                 wrap.appendChild(a);
                 uploadResult.appendChild(wrap);
             }
@@ -3704,11 +3698,20 @@
         let toastTimer = null;
         // Inside a frame (Docebo), the frame can be taller than what's on screen, so a toast pinned to the
         // frame's bottom can be out of view. Track the visible part of the page and sit the toast at its bottom.
-        let toastVisible = null;   // { top, bottom } in this page's viewport, or null when unknown / not framed
-        function placeToast(t) {
-            if (!toastVisible) { t.style.bottom = ''; return; }
+        let frameVisible = null;   // { top, bottom } in this page's viewport, or null when unknown / not framed
+        // Part of this page's viewport actually on screen (the whole viewport outside a frame)
+        function visibleBand() {
             const vh = window.innerHeight || document.documentElement.clientHeight;
-            const visBottom = Math.min(vh, toastVisible.bottom), visTop = Math.max(0, toastVisible.top);
+            if (frameVisible) {
+                const top = Math.max(0, frameVisible.top), bottom = Math.min(vh, frameVisible.bottom);
+                if (bottom - top >= 200) return { top, bottom };
+            }
+            return { top: 0, bottom: vh };
+        }
+        function placeToast(t) {
+            if (!frameVisible) { t.style.bottom = ''; return; }
+            const vh = window.innerHeight || document.documentElement.clientHeight;
+            const visBottom = Math.min(vh, frameVisible.bottom), visTop = Math.max(0, frameVisible.top);
             if (visBottom - visTop < 80) { t.style.bottom = ''; return; }   // barely on screen: leave the default
             t.style.bottom = Math.max(24, Math.round(vh - visBottom + 24)) + 'px';
         }
@@ -3719,9 +3722,10 @@
             const steps = []; for (let k = 0; k <= 200; k++) steps.push(k / 200);
             const io = new IntersectionObserver(entries => {
                 const r = entries[entries.length - 1].intersectionRect;
-                toastVisible = r && r.height > 0 ? { top: r.top, bottom: r.bottom } : null;
+                frameVisible = r && r.height > 0 ? { top: r.top, bottom: r.bottom } : null;
                 const t = document.getElementById('toast');
                 if (t && t.dataset.show === 'true') placeToast(t);
+                window.dispatchEvent(new Event('doc2scorm:visible'));
             }, { threshold: steps });
             io.observe(document.documentElement);
         })();
@@ -4129,6 +4133,7 @@
         const dcConnectBtn = document.getElementById('dcConnectBtn');
         const dcUseToken = document.getElementById('dcUseToken');
         const connNote = document.getElementById('connNote');
+        const dcUseConnect = document.getElementById('dcUseConnect');
         var doceboCtx = (() => {
             let framed = true;
             try { framed = window.top !== window.self; } catch (e) {}
@@ -4165,6 +4170,7 @@
         }
         function hideAllConn() {
             [connSummary, dcCard].forEach(el => { el.classList.add('hidden'); el.classList.remove('flex'); });
+            dcUseConnect.classList.add('hidden');
             connFields.classList.add('hidden');
             dcUseToken.classList.add('hidden');
         }
@@ -4189,6 +4195,7 @@
             if (doceboCtx && !dcManual) { if (upToken.value.trim()) markConnected(doceboCtx.origin); else showDcConnect(); return; }
             hideAllConn();
             connFields.classList.remove('hidden');
+            dcUseConnect.classList.toggle('hidden', !(doceboCtx && dcManual));
             dcSyncLocks();
         }
         function dcDisconnect(note) {
@@ -4203,6 +4210,11 @@
         });
         dcUseToken.addEventListener('click', () => { dcManual = true; upToken.value = ''; showConnFields(); upToken.focus(); dcLog('switched to pasted token'); });
         upToken.addEventListener('input', () => { if (doceboCtx) dcSyncLocks(); });
+        dcUseConnect.addEventListener('click', () => {
+            dcManual = false; upToken.value = '';
+            upToken.type = 'password'; upTokenShow.textContent = 'Show'; upTokenShow.setAttribute('aria-pressed', 'false');
+            showConnFields(); dcConnectBtn.focus(); dcLog('switched back to Connect');
+        });
 
         // One click: Docebo signs the user in a small window and returns a token for this session only
         let dcPending = null;        // { state, win, poll }
@@ -5062,6 +5074,8 @@ ${buildWrapperHtml(wrapperTheme)}
             document.addEventListener('keydown', onTourKey);
             window.addEventListener('resize', positionTour);
             window.addEventListener('scroll', positionTour, true);
+            window.addEventListener('doc2scorm:visible', positionTour);   // Docebo's page scrolled
+            document.documentElement.classList.add('tour-room');          // room to center the last items
             showTourStep(0);
         }
 
@@ -5070,6 +5084,8 @@ ${buildWrapperHtml(wrapperTheme)}
             document.removeEventListener('keydown', onTourKey);
             window.removeEventListener('resize', positionTour);
             window.removeEventListener('scroll', positionTour, true);
+            window.removeEventListener('doc2scorm:visible', positionTour);
+            document.documentElement.classList.remove('tour-room');
             tourRoot.remove();
             tourRoot = null;
             if (tourReturnFocus && tourReturnFocus.focus) tourReturnFocus.focus();
@@ -5104,10 +5120,19 @@ ${buildWrapperHtml(wrapperTheme)}
             tourRoot.querySelector('[data-tour="next"]').textContent = tourIndex === TOUR_STEPS.length - 1 ? 'Finish' : 'Next';
             tourRoot.querySelector('.tour-dots').innerHTML =
                 TOUR_STEPS.map((_, n) => `<span class="tour-dot" data-active="${n === tourIndex}"></span>`).join('');
-            if (target) target.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion.matches ? 'auto' : 'smooth' });
+            const smooth = prefersReducedMotion.matches ? 'auto' : 'smooth';
+            if (target) target.scrollIntoView({ block: 'center', behavior: smooth });
             positionTour();
-            // Re-position once smooth scrolling settles
-            setTimeout(positionTour, 350);
+            // Once scrolling settles: inside a frame, center the target in the part that's on screen, then re-position
+            setTimeout(() => {
+                if (target && frameVisible) {
+                    const band = visibleBand(), r = target.getBoundingClientRect();
+                    const off = (r.top + r.bottom) / 2 - (band.top + band.bottom) / 2;
+                    if (Math.abs(off) > 24) window.scrollBy({ top: off, behavior: smooth });
+                }
+                positionTour();
+                setTimeout(positionTour, 350);
+            }, 350);
             tourRoot.querySelector('[data-tour="next"]').focus();
         }
 
@@ -5117,12 +5142,13 @@ ${buildWrapperHtml(wrapperTheme)}
             const target = document.querySelector(step.target);
             const spot = tourRoot.querySelector('.tour-spot');
             const pop = tourRoot.querySelector('.tour-pop');
-            const vw = window.innerWidth, vh = window.innerHeight, pad = 8, gap = 14, margin = 16;
+            const vw = window.innerWidth, pad = 8, gap = 14, margin = 16;
             if (!target) return;
+            const band = visibleBand(), vt = band.top, vh = band.bottom;   // on-screen part (inside Docebo it can be smaller)
 
             const r = target.getBoundingClientRect();
             // Clip the spotlight to the viewport for very tall targets
-            const top = Math.max(margin / 2, r.top - pad), bottom = Math.min(vh - margin / 2, r.bottom + pad);
+            const top = Math.max(vt + margin / 2, r.top - pad), bottom = Math.min(vh - margin / 2, r.bottom + pad);
             spot.style.top = top + 'px';
             spot.style.left = (r.left - pad) + 'px';
             spot.style.width = (r.width + pad * 2) + 'px';
@@ -5130,7 +5156,7 @@ ${buildWrapperHtml(wrapperTheme)}
 
             const pw = pop.offsetWidth, ph = pop.offsetHeight;
             const clampX = x => Math.min(vw - pw - margin, Math.max(margin, x));
-            const clampY = y => Math.min(vh - ph - margin, Math.max(margin, y));
+            const clampY = y => Math.min(vh - ph - margin, Math.max(vt + margin, y));
             let x, y;
             if (r.right + pad + gap + pw <= vw - margin) {            // right
                 x = r.right + pad + gap; y = clampY(r.top);
@@ -5138,7 +5164,7 @@ ${buildWrapperHtml(wrapperTheme)}
                 x = r.left - pad - gap - pw; y = clampY(r.top);
             } else if (r.bottom + pad + gap + ph <= vh - margin) {    // below
                 x = clampX(r.left); y = r.bottom + pad + gap;
-            } else if (r.top - pad - gap - ph >= margin) {            // above
+            } else if (r.top - pad - gap - ph >= vt + margin) {       // above
                 x = clampX(r.left); y = r.top - pad - gap - ph;
             } else {                                                  // overlap, centered near the bottom
                 x = clampX((vw - pw) / 2); y = clampY(vh - ph - margin * 2);
