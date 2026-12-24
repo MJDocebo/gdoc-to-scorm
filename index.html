@@ -4834,6 +4834,41 @@ ${buildWrapperHtml(wrapperTheme)}
         }
 
         document.getElementById('tourBtn').addEventListener('click', startTour);
+
+        // ---- Docebo iframe diagnostic: add ?debug=1 to the page URL. Lists what the hosting page sends (values masked). ----
+        (function () {
+            const qs = new URLSearchParams(location.search);
+            if (qs.get('debug') !== '1') return;
+            const mask = v => {
+                const t = typeof v === 'string' ? v : JSON.stringify(v);
+                if (t == null) return String(t);
+                return t.length <= 8 ? t : t.slice(0, 4) + '… (' + t.length + ' chars)';
+            };
+            const lines = [];
+            const framed = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();
+            lines.push('Inside a frame: ' + (framed ? 'yes' : 'no'));
+            lines.push('Parent origin: ' + ((location.ancestorOrigins && location.ancestorOrigins[0]) || document.referrer || 'not shared'));
+            lines.push('Address: ' + location.origin + location.pathname);
+            qs.forEach((v, k) => lines.push('URL parameter  ' + k + ' = ' + mask(v)));
+            new URLSearchParams(location.hash.replace(/^#/, '')).forEach((v, k) => lines.push('URL fragment   ' + k + ' = ' + mask(v)));
+            const panel = document.createElement('pre');
+            panel.setAttribute('aria-label', 'Docebo diagnostic');
+            panel.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147483647;max-width:min(560px,calc(100vw - 24px));max-height:45vh;overflow:auto;margin:0;padding:10px 12px;background:#fff;color:#002B80;border:2px solid #7E2EE9;border-radius:8px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;box-shadow:0 4px 16px rgba(0,0,0,.15)';
+            const render = () => { panel.textContent = 'Doc 2 Scorm · what Docebo sent\n' + lines.join('\n'); };
+            window.addEventListener('message', e => {
+                let d = e.data;
+                if (d && d.scwTest) return;                       // our own test player
+                if (typeof d === 'string') { try { d = JSON.parse(d); } catch (x) {} }
+                const desc = d && typeof d === 'object' && !Array.isArray(d)
+                    ? Object.keys(d).map(k => k + '=' + mask(d[k])).join(', ')
+                    : mask(d);
+                lines.push('Message from ' + (e.origin || 'unknown') + ': ' + desc);
+                render();
+            });
+            setTimeout(() => { lines.push('(listening for messages; nothing else arrives after this is fine)'); render(); }, 8000);
+            render();
+            document.body.appendChild(panel);
+        })();
     </script>
 </body>
 </html>
