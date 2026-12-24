@@ -75,6 +75,8 @@
         .cfg-input { width: 100%; border: 1px solid #E6DACB; border-radius: 8px; padding: 8px 10px; font-size: 14px; color: #2A2923; background: #fff; }
         .cfg-input:focus { outline: none; border-color: #7E2EE9; box-shadow: 0 0 0 3px rgba(126, 46, 233, 0.15); }
         .cfg-input.is-invalid { border-color: #FF5DD8; }
+        .cfg-input[readonly] { background: #F6F5F2; color: #475569; cursor: default; }
+        .cfg-input[readonly]:focus { border-color: #E6DACB; box-shadow: none; }
         .cfg-label { display: block; font-size: 12px; font-weight: 600; color: #002B80; margin-bottom: 4px; }
         .cfg-hint { font-size: 12px; color: #64748b; margin-top: 4px; }
         .cfg-color-row { display: flex; align-items: center; gap: 8px; }
@@ -3330,7 +3332,18 @@
             const repoUrl = repoOrigin ? centralRepoUrl(repoOrigin) : '';
             if (repoUrl) {
                 const a = document.createElement('a');
-                a.href = repoUrl; a.target = '_blank'; a.rel = 'noopener';
+                // Inside Docebo: replace the Docebo page (same tab). Outside: new tab.
+                const sameTab = !!(doceboCtx && doceboCtx.fromParent && new URL(repoUrl).origin === doceboCtx.origin);
+                a.href = repoUrl;
+                if (sameTab) {
+                    a.target = '_top';
+                    a.addEventListener('click', e => {
+                        e.preventDefault();
+                        dcLog('opening Central Repository in this tab');
+                        try { window.top.location.href = repoUrl; }
+                        catch (err) { dcLog('same-tab blocked by the frame, opening a new tab'); window.open(repoUrl, '_blank', 'noopener'); }
+                    });
+                } else { a.target = '_blank'; a.rel = 'noopener'; }
                 a.className = 'mt-3 inline-flex items-center gap-2 text-white bg-docebo-violet hover:bg-docebo-navy rounded-lg font-cta text-xs px-3.5 py-2 transition-colors';
                 a.textContent = 'Open the Central Repository';
                 const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -3340,7 +3353,7 @@
                 path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round');
                 path.setAttribute('d', 'M14 4h6v6m0-6L10 14M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5');
                 icon.appendChild(path); a.appendChild(icon);
-                a.setAttribute('aria-label', 'Open the Central Repository (opens in a new tab)');
+                if (!sameTab) a.setAttribute('aria-label', 'Open the Central Repository (opens in a new tab)');
                 const wrap = document.createElement('div');
                 wrap.appendChild(a);
                 uploadResult.appendChild(wrap);
@@ -3689,8 +3702,32 @@
         }
 
         let toastTimer = null;
+        // Inside a frame (Docebo), the frame can be taller than what's on screen, so a toast pinned to the
+        // frame's bottom can be out of view. Track the visible part of the page and sit the toast at its bottom.
+        let toastVisible = null;   // { top, bottom } in this page's viewport, or null when unknown / not framed
+        function placeToast(t) {
+            if (!toastVisible) { t.style.bottom = ''; return; }
+            const vh = window.innerHeight || document.documentElement.clientHeight;
+            const visBottom = Math.min(vh, toastVisible.bottom), visTop = Math.max(0, toastVisible.top);
+            if (visBottom - visTop < 80) { t.style.bottom = ''; return; }   // barely on screen: leave the default
+            t.style.bottom = Math.max(24, Math.round(vh - visBottom + 24)) + 'px';
+        }
+        (() => {
+            let framed = false;
+            try { framed = window.top !== window.self; } catch (e) { framed = true; }
+            if (!framed || typeof IntersectionObserver !== 'function') return;
+            const steps = []; for (let k = 0; k <= 200; k++) steps.push(k / 200);
+            const io = new IntersectionObserver(entries => {
+                const r = entries[entries.length - 1].intersectionRect;
+                toastVisible = r && r.height > 0 ? { top: r.top, bottom: r.bottom } : null;
+                const t = document.getElementById('toast');
+                if (t && t.dataset.show === 'true') placeToast(t);
+            }, { threshold: steps });
+            io.observe(document.documentElement);
+        })();
         function toast(msg, kind) {
             const t = document.getElementById('toast');
+            placeToast(t);
             t.textContent = msg;
             t.dataset.kind = kind || '';
             t.dataset.show = 'true';
@@ -4162,7 +4199,7 @@
         }
         document.getElementById('connChange').addEventListener('click', () => {
             if (doceboCtx && !dcManual) { dcDisconnect('Disconnected. Click Connect to sign in again.'); dcConnectBtn.focus(); return; }
-            showConnFields(); upUrl.focus();
+            showConnFields(); (doceboCtx ? upToken : upUrl).focus();
         });
         dcUseToken.addEventListener('click', () => { dcManual = true; upToken.value = ''; showConnFields(); upToken.focus(); dcLog('switched to pasted token'); });
         upToken.addEventListener('input', () => { if (doceboCtx) dcSyncLocks(); });
@@ -4230,6 +4267,8 @@
         });
         if (doceboCtx) {
             upUrl.value = doceboCtx.origin;
+            upUrl.readOnly = true;          // inside Docebo the platform is the one hosting this page
+            upUrl.title = 'This page is running inside ' + new URL(doceboCtx.origin).host;
             showDcConnect();
             setDeliveryMode('upload');     // inside Docebo, start on Upload
         }
