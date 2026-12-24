@@ -3315,7 +3315,7 @@
             });
         }
 
-        function showUploadResult(ok, title, detail) {
+        function showUploadResult(ok, title, detail, repoOrigin) {
             uploadResult.innerHTML = '';
             uploadResult.className = 'mt-3 text-sm ' + (ok ? 'text-docebo-navy' : 'text-[#B4235A]');
             const strong = document.createElement('strong');
@@ -3326,6 +3326,24 @@
                 p.className = 'mt-1 text-slate-600';
                 p.textContent = detail;
                 uploadResult.appendChild(p);
+            }
+            const repoUrl = repoOrigin ? centralRepoUrl(repoOrigin) : '';
+            if (repoUrl) {
+                const a = document.createElement('a');
+                a.href = repoUrl; a.target = '_blank'; a.rel = 'noopener';
+                a.className = 'mt-3 inline-flex items-center gap-2 text-white bg-docebo-violet hover:bg-docebo-navy rounded-lg font-cta text-xs px-3.5 py-2 transition-colors';
+                a.textContent = 'Open the Central Repository';
+                const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                icon.setAttribute('class', 'w-4 h-4'); icon.setAttribute('viewBox', '0 0 24 24'); icon.setAttribute('fill', 'none');
+                icon.setAttribute('stroke', 'currentColor'); icon.setAttribute('stroke-width', '2'); icon.setAttribute('aria-hidden', 'true');
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round');
+                path.setAttribute('d', 'M14 4h6v6m0-6L10 14M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5');
+                icon.appendChild(path); a.appendChild(icon);
+                a.setAttribute('aria-label', 'Open the Central Repository (opens in a new tab)');
+                const wrap = document.createElement('div');
+                wrap.appendChild(a);
+                uploadResult.appendChild(wrap);
             }
             uploadResult.classList.remove('hidden');
             uploadDownloadCopy.textContent = ok ? 'Download a copy of the package' : 'Download the package instead';
@@ -3572,7 +3590,7 @@
                 if (!multi) {
                     if (done.length) {
                         showUploadResult(true, `“${list[0].title}” was added to the Central Repository.`,
-                            `${folderLabel(ctx)}${done[0].id ? ' · Training material ID ' + done[0].id : ''}. Find it in the platform under Content › Training materials, and preview it before adding it to a course.`);
+                            `${folderLabel(ctx)}${done[0].id ? ' · Training material ID ' + done[0].id : ''}. Preview it in the Central Repository, then add it to your courses.`, ctx.origin);
                     } else {
                         if (lastStepError && lastStepError.step < 0) uploadSteps.innerHTML = '';
                         showUploadResult(false, lastStepError && lastStepError.step < 0 ? 'The package couldn’t be created.' : 'Upload didn’t finish.', lastStepError ? lastStepError.message : '');
@@ -3581,8 +3599,9 @@
                     uploadSteps.innerHTML = '';
                     const allOk = done.length === list.length;
                     showUploadResult(allOk, `${done.length} of ${list.length} documents were added to ${ctx.isRoot || ctx.folderId === ROOT_FOLDER_ID ? 'the top level of the Central Repository' : ctx.folderName ? '“' + ctx.folderName + '”' : 'folder ' + ctx.folderId}.`,
-                        allOk ? 'Find them in the platform under Content › Training materials, and preview them before adding them to a course.'
-                              : (done.length ? 'The others weren’t uploaded. See each document above for the reason. ' : 'See each document above for the reason. ') + (fatal ? 'Fix the problem and try again, or download the packages and upload them in Docebo.' : 'You can download the packages that didn’t upload and add them in Docebo.'));
+                        allOk ? 'Preview them in the Central Repository, then add them to your courses.'
+                              : (done.length ? 'The others weren’t uploaded. See each document above for the reason. ' : 'See each document above for the reason. ') + (fatal ? 'Fix the problem and try again, or download the packages and upload them in Docebo.' : 'You can download the packages that didn’t upload and add them in Docebo.'),
+                        done.length ? ctx.origin : '');
                     uploadDownloadCopy.textContent = notUploaded.length ? (notUploaded.length === 1 ? 'Download the package that didn’t upload' : `Download the ${notUploaded.length} packages that didn’t upload`) : 'Download copies of the packages';
                     uploadDownloadCopy.classList.toggle('hidden', !lastPackage);
                 }
@@ -4055,6 +4074,13 @@
             if (r.error === 'access_denied') return 'Docebo didn’t connect because access wasn’t allowed.';
             if (r.error === 'state' || r.error === 'token') return 'Docebo’s reply couldn’t be verified. Click Connect again.';
             return 'Docebo didn’t connect (' + r.error + (r.description ? ': ' + r.description : '') + ').';
+        }
+        // Central Repository page, where uploaded materials are previewed and added to courses
+        function centralRepoUrl(origin) {
+            try {
+                const u = new URL(String(origin));
+                return u.protocol === 'https:' ? u.origin + '/tmrepo/manage' : '';
+            } catch (e) { return ''; }
         }
         // ---- end Docebo connect helpers ----
 
