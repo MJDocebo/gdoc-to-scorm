@@ -123,8 +123,11 @@
         /* Guided tour */
         .tour-root { position: fixed; inset: 0; z-index: 2147483000; }
         .tour-blocker { position: absolute; inset: 0; }
-        .tour-spot { position: fixed; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(0, 43, 128, 0.6); outline: 3px solid #FF5DD8; outline-offset: 2px; transition: top 0.3s ease, left 0.3s ease, width 0.3s ease, height 0.3s ease; pointer-events: none; }
-        .tour-pop { position: fixed; width: 330px; max-width: calc(100vw - 32px); background: #fff; color: #2A2923; border-radius: 14px; box-shadow: 0 20px 40px rgba(0,0,0,0.25); padding: 18px 18px 14px; transition: top 0.3s ease, left 0.3s ease; }
+        .tour-spot { position: fixed; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(0, 43, 128, 0.6); outline: 3px solid #FF5DD8; outline-offset: 2px; pointer-events: none; }
+        .tour-pop { position: fixed; width: 330px; max-width: calc(100vw - 32px); background: #fff; color: #2A2923; border-radius: 14px; box-shadow: 0 20px 40px rgba(0,0,0,0.25); padding: 18px 18px 14px; }
+        /* Step changes: highlight and card glide to the target's final spot, in step with the tour's own scroll (same 350ms curve) */
+        .tour-root[data-anim="step"] .tour-spot { transition: top 0.35s cubic-bezier(0.65, 0, 0.35, 1), left 0.35s cubic-bezier(0.65, 0, 0.35, 1), width 0.35s cubic-bezier(0.65, 0, 0.35, 1), height 0.35s cubic-bezier(0.65, 0, 0.35, 1); }
+        .tour-root[data-anim="step"] .tour-pop { transition: top 0.35s cubic-bezier(0.65, 0, 0.35, 1), left 0.35s cubic-bezier(0.65, 0, 0.35, 1); }
         .tour-pop:focus { outline: none; }
         .tour-dots { display: flex; gap: 5px; }
         .tour-dot { width: 7px; height: 7px; border-radius: 999px; background: #E6DACB; }
@@ -5072,19 +5075,20 @@ ${buildWrapperHtml(wrapperTheme)}
                 if (action === 'next') tourIndex === TOUR_STEPS.length - 1 ? endTour() : showTourStep(tourIndex + 1);
             });
             document.addEventListener('keydown', onTourKey);
-            window.addEventListener('resize', positionTour);
-            window.addEventListener('scroll', positionTour, true);
-            window.addEventListener('doc2scorm:visible', positionTour);   // Docebo's page scrolled
+            window.addEventListener('resize', followTour);
+            window.addEventListener('scroll', followTour, true);
+            window.addEventListener('doc2scorm:visible', followTour);   // Docebo's page scrolled
             document.documentElement.classList.add('tour-room');          // room to center the last items
-            showTourStep(0);
+            showTourStep(0, true);
         }
 
         function endTour() {
             if (!tourRoot) return;
             document.removeEventListener('keydown', onTourKey);
-            window.removeEventListener('resize', positionTour);
-            window.removeEventListener('scroll', positionTour, true);
-            window.removeEventListener('doc2scorm:visible', positionTour);
+            window.removeEventListener('resize', followTour);
+            window.removeEventListener('scroll', followTour, true);
+            window.removeEventListener('doc2scorm:visible', followTour);
+            cancelAnimationFrame(tourAnim); tourAnim = null; tourMoving = false; clearTimeout(tourSettle);
             document.documentElement.classList.remove('tour-room');
             tourRoot.remove();
             tourRoot = null;
@@ -5105,7 +5109,27 @@ ${buildWrapperHtml(wrapperTheme)}
             }
         }
 
-        function showTourStep(i) {
+        // ---- Tour motion: one planned scroll and one glide per step (no chasing, no overshoot) ----
+        const TOUR_MS = 350;
+        let tourAnim = null, tourMoving = false, tourSettle = null;
+        function tourEase(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }   // matches cubic-bezier(0.65, 0, 0.35, 1)
+        // How far this page must scroll to center the target in the on-screen part (top-aligned if it's tall)
+        function tourScrollPlan(target) {
+            const band = visibleBand(), r = target.getBoundingClientRect();
+            const bandH = band.bottom - band.top;
+            const off = r.height > bandH - 48 ? r.top - band.top - 24 : (r.top + r.bottom) / 2 - (band.top + band.bottom) / 2;
+            const from = window.scrollY || window.pageYOffset || 0;
+            const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+            const to = Math.round(Math.min(max, Math.max(0, from + off)));
+            return { from, to, dy: to - from };
+        }
+        function followTour() {               // user scrolls, resizes, or Docebo's page scrolls: stick to the target
+            if (!tourRoot || tourMoving) return;
+            tourRoot.dataset.anim = 'none';
+            positionTour(0);
+        }
+        function showTourStep(i, first) {
+            cancelAnimationFrame(tourAnim); tourAnim = null; tourMoving = false; clearTimeout(tourSettle);
             tourIndex = Math.max(0, Math.min(TOUR_STEPS.length - 1, i));
             const step = TOUR_STEPS[tourIndex];
             const target = document.querySelector(step.target);
@@ -5120,24 +5144,39 @@ ${buildWrapperHtml(wrapperTheme)}
             tourRoot.querySelector('[data-tour="next"]').textContent = tourIndex === TOUR_STEPS.length - 1 ? 'Finish' : 'Next';
             tourRoot.querySelector('.tour-dots').innerHTML =
                 TOUR_STEPS.map((_, n) => `<span class="tour-dot" data-active="${n === tourIndex}"></span>`).join('');
-            const smooth = prefersReducedMotion.matches ? 'auto' : 'smooth';
-            if (target) target.scrollIntoView({ block: 'center', behavior: smooth });
-            positionTour();
-            // Once scrolling settles: inside a frame, center the target in the part that's on screen, then re-position
-            setTimeout(() => {
-                if (target && frameVisible) {
-                    const band = visibleBand(), r = target.getBoundingClientRect();
-                    const off = (r.top + r.bottom) / 2 - (band.top + band.bottom) / 2;
-                    if (Math.abs(off) > 24) window.scrollBy({ top: off, behavior: smooth });
+            const reduce = prefersReducedMotion.matches;
+            let plan = target ? tourScrollPlan(target) : { from: 0, to: 0, dy: 0 };
+            if (target) {
+                // This page can't scroll far enough (Docebo's page has to): jump there once, then glide
+                const band = visibleBand(), r = target.getBoundingClientRect();
+                const top = r.top - plan.dy, bottom = r.bottom - plan.dy;
+                if ((top < band.top || bottom > band.bottom) && r.height < band.bottom - band.top) {
+                    target.scrollIntoView({ block: 'center', behavior: 'auto' });
+                    plan = { from: 0, to: 0, dy: 0 };
                 }
-                positionTour();
-                setTimeout(positionTour, 350);
-            }, 350);
+            }
+            tourRoot.dataset.anim = first || reduce ? 'none' : 'step';
+            positionTour(plan.dy);            // straight to where the target will be once scrolled
+            const settle = () => { tourMoving = false; if (!tourRoot) return; tourRoot.dataset.anim = 'none'; positionTour(0); };
+            if (Math.abs(plan.dy) >= 1 && !reduce) {
+                tourMoving = true;
+                const t0 = performance.now();
+                const tick = now => {
+                    const p = Math.min(1, (now - t0) / TOUR_MS);
+                    window.scrollTo(window.pageXOffset || 0, plan.from + plan.dy * tourEase(p));
+                    if (p < 1) tourAnim = requestAnimationFrame(tick); else { tourAnim = null; settle(); }
+                };
+                tourAnim = requestAnimationFrame(tick);
+            } else {
+                if (Math.abs(plan.dy) >= 1) window.scrollTo(window.pageXOffset || 0, plan.to);
+                tourSettle = setTimeout(settle, first || reduce ? 0 : TOUR_MS);
+            }
             tourRoot.querySelector('[data-tour="next"]').focus();
         }
 
-        function positionTour() {
+        function positionTour(dy) {           // dy: scroll still to come, so the target will sit dy px higher
             if (!tourRoot) return;
+            dy = typeof dy === 'number' ? dy : 0;
             const step = TOUR_STEPS[tourIndex];
             const target = document.querySelector(step.target);
             const spot = tourRoot.querySelector('.tour-spot');
@@ -5146,7 +5185,8 @@ ${buildWrapperHtml(wrapperTheme)}
             if (!target) return;
             const band = visibleBand(), vt = band.top, vh = band.bottom;   // on-screen part (inside Docebo it can be smaller)
 
-            const r = target.getBoundingClientRect();
+            const b = target.getBoundingClientRect();
+            const r = { top: b.top - dy, bottom: b.bottom - dy, left: b.left, right: b.right, width: b.width, height: b.height };
             // Clip the spotlight to the viewport for very tall targets
             const top = Math.max(vt + margin / 2, r.top - pad), bottom = Math.min(vh - margin / 2, r.bottom + pad);
             spot.style.top = top + 'px';
