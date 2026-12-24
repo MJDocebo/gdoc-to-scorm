@@ -206,6 +206,8 @@
         .folder-field { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid #E6DACB; border-radius: 10px; background: #fff; cursor: pointer; transition: border-color 0.15s; }
         .folder-field:hover, .folder-field:focus-visible { border-color: #7E2EE9; outline: none; }
         .folder-field:focus-visible { box-shadow: 0 0 0 3px rgba(126, 46, 233, 0.25); }
+        .folder-field:disabled { background: #F6F5F2; border-color: #E6DACB; cursor: not-allowed; opacity: 0.55; }
+        #folderUseId:disabled { color: #94a3b8; cursor: not-allowed; }
         .folder-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: 13px; margin-bottom: 10px; }
         .folder-crumbs button { border: none; background: none; padding: 2px 4px; border-radius: 6px; color: #7E2EE9; font-weight: 600; cursor: pointer; }
         .folder-crumbs button:hover { background: #F7F2FE; }
@@ -302,6 +304,7 @@
         .delivery-opt:hover { color: #7E2EE9; }
         .delivery-opt[aria-checked="true"] { background: #fff; color: #7E2EE9; box-shadow: 0 1px 3px rgba(0, 43, 128, 0.14); }
         .delivery-opt:focus-visible { outline: 2px solid #7E2EE9; outline-offset: 1px; }
+        .delivery-opt:disabled { color: #94a3b8; cursor: not-allowed; }
         .reveal { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.3s ease; }
         .reveal[data-open="true"] { grid-template-rows: 1fr; }
         .reveal > .reveal-inner { overflow: hidden; min-height: 0; }
@@ -542,6 +545,7 @@
                     </button>
                 </div>
 
+                <p id="dcBlockedNote" class="hidden text-xs text-slate-500 leading-relaxed" style="margin:-8px 0 16px" role="status"></p>
                 <div id="uploadReveal" class="reveal" data-open="false">
                     <div class="reveal-inner">
                         <div id="uploadFields" class="space-y-3 pb-4" inert>
@@ -549,7 +553,7 @@
                             <div id="dcConnect" class="hidden items-center gap-3 p-3 rounded-xl border border-docebo-stone bg-white">
                                 <svg class="w-5 h-5 flex-none text-docebo-violet" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.8 10.2a4 4 0 010 5.6l-3 3a4 4 0 01-5.6-5.6l1.5-1.5m3.5-1.5a4 4 0 010-5.6l3-3a4 4 0 015.6 5.6l-1.5 1.5"/></svg>
                                 <span class="min-w-0 text-sm"><span id="dcHost" class="block font-semibold text-docebo-navy truncate"></span><span id="dcNote" class="block text-xs text-slate-500" role="status" aria-live="polite">Connect to upload with your Docebo account.</span></span>
-                                <button type="button" id="dcConnectBtn" class="ml-auto shrink-0 text-white bg-docebo-violet hover:bg-docebo-navy rounded-lg font-cta text-xs px-3.5 py-2 transition-colors disabled:opacity-60 disabled:cursor-wait">Connect</button>
+                                <button type="button" id="dcConnectBtn" class="ml-auto shrink-0 min-w-[7.5rem] text-center text-white bg-docebo-violet hover:bg-docebo-navy rounded-lg font-cta text-xs px-3.5 py-2 transition-colors disabled:opacity-60 disabled:cursor-wait">Connect</button>
                             </div>
                             <button type="button" id="dcUseToken" class="hidden text-xs font-semibold text-docebo-violet hover:text-docebo-navy">Paste a token instead</button>
                             <div id="connSummary" class="hidden items-center gap-3 p-3 rounded-xl border border-docebo-stone bg-white">
@@ -2799,7 +2803,8 @@
             const ready = readyDocs().length;
             const loading = docs.filter(d => d.status === 'loading').length;
             const errors = docs.filter(d => d.status === 'error').length;
-            downloadBtn.disabled = busy || !ready || loading > 0;
+            const needConnect = deliveryMode === 'upload' && doceboCtx && !dcManual && !document.getElementById('upToken').value.trim();
+            downloadBtn.disabled = busy || !ready || loading > 0 || needConnect;
             const tpb = document.getElementById('testPkgBtn');
             if (tpb) tpb.disabled = busy || !ready || loading > 0;
             let hint = '';
@@ -2807,6 +2812,7 @@
             else if (loading) hint = `Converting ${loading} ${loading === 1 ? 'document' : 'documents'}… The button turns on when they’re ready.`;
             else if (!ready) hint = 'Fix or remove the documents with a problem to continue.';
             else if (errors) hint = `${errors} ${errors === 1 ? 'document has a problem and will be skipped' : 'documents have a problem and will be skipped'}.`;
+            if (needConnect && docs.length && !loading && ready) hint = 'Connect to Docebo above to upload.';
             generateHint.textContent = hint;
             generateHint.classList.toggle('hidden', !hint);
             bundleRow.classList.toggle('hidden', !(deliveryMode === 'download' && ready > 1));
@@ -2865,6 +2871,7 @@
         }
 
         function setDeliveryMode(mode) {
+            if (mode === 'upload' && dcBlocked) mode = 'download';
             deliveryMode = mode;
             deliveryToggle.querySelectorAll('[data-delivery]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.delivery === mode)));
             uploadReveal.setAttribute('data-open', String(mode === 'upload'));
@@ -3952,7 +3959,7 @@
             upUrl.value = doceboCtx ? doceboCtx.origin : ''; upFolder.value = ''; if (!doceboCtx || dcManual) upToken.value = '';
             folderPick.name = ''; folderPick.path = ''; folderPick.root = false; renderFolderField(); setFolderMode('pick', false, true);
             try { localStorage.removeItem(UPLOAD_PREFS_KEY); } catch (e) {}
-            setDeliveryMode('download');
+            setDeliveryMode(doceboCtx ? 'upload' : 'download');
             showConnFields();
             toast('Everything reset to defaults');
         });
@@ -4059,15 +4066,40 @@
         const dcConnectBtn = document.getElementById('dcConnectBtn');
         const dcUseToken = document.getElementById('dcUseToken');
         const connNote = document.getElementById('connNote');
-        const doceboCtx = (() => {
+        var doceboCtx = (() => {
             let framed = true;
             try { framed = window.top !== window.self; } catch (e) {}
             const anc = location.ancestorOrigins && location.ancestorOrigins.length ? location.ancestorOrigins[0] : '';
             return doceboHostContext(location.search, anc, document.referrer, framed);
         })();
-        let dcManual = false;        // the user chose to paste a token instead
+        var dcManual = false;        // the user chose to paste a token instead
         let dcUser = '';
         let dcExpiry = null;
+        var dcBlocked = false;       // signed-in account can't add training materials
+        const DC_DEBUG = /(^|[?&])debug=1(&|$)/.test(location.search.slice(1));
+        const dcLogLines = [];
+        function dcLog(line) { if (DC_DEBUG) { dcLogLines.push(new Date().toTimeString().slice(0, 8) + '  ' + line); dcRenderDebug(); } }
+        // Folder picker and Generate stay grayed out until connected (Docebo mode only)
+        function dcSyncLocks() {
+            const locked = !!doceboCtx && !dcManual && !upToken.value.trim();
+            document.getElementById('folderBrowse').disabled = locked;
+            document.getElementById('folderUseId').disabled = locked;
+            document.getElementById('folderBrowse').title = locked ? 'Connect to Docebo first' : '';
+            updateGenerateState();
+        }
+        function dcBlockUpload(level) {
+            dcBlocked = true;
+            clearTimeout(dcExpiry); dcExpiry = null;
+            upToken.value = ''; dcUser = '';
+            const up = deliveryToggle.querySelector('[data-delivery="upload"]');
+            up.disabled = true; up.setAttribute('aria-disabled', 'true');
+            const note = document.getElementById('dcBlockedNote');
+            note.textContent = 'Your Docebo account can’t add training materials to the Central Repository, so you can download packages but not upload them. Ask an admin if you need upload access.';
+            note.classList.remove('hidden');
+            setDeliveryMode('download');
+            dcSyncLocks();
+            dcLog('upload disabled (' + level + ')');
+        }
         function hideAllConn() {
             [connSummary, dcCard].forEach(el => { el.classList.add('hidden'); el.classList.remove('flex'); });
             connFields.classList.add('hidden');
@@ -4079,6 +4111,7 @@
             connNote.textContent = doceboCtx && !dcManual ? (dcUser ? `Connected as ${dcUser} · until you close this page` : 'Connected · until you close this page') : 'Connected · token kept until you close this tab';
             document.getElementById('connChange').textContent = doceboCtx && !dcManual ? 'Disconnect' : 'Change';
             connSummary.classList.remove('hidden'); connSummary.classList.add('flex');
+            dcSyncLocks();
         }
         function showDcConnect(note) {
             hideAllConn();
@@ -4087,22 +4120,26 @@
             dcConnectBtn.disabled = false; dcConnectBtn.textContent = 'Connect';
             dcCard.classList.remove('hidden'); dcCard.classList.add('flex');
             dcUseToken.classList.remove('hidden');
+            dcSyncLocks();
         }
         function showConnFields() {
             if (doceboCtx && !dcManual) { if (upToken.value.trim()) markConnected(doceboCtx.origin); else showDcConnect(); return; }
             hideAllConn();
             connFields.classList.remove('hidden');
+            dcSyncLocks();
         }
         function dcDisconnect(note) {
             clearTimeout(dcExpiry); dcExpiry = null;
             upToken.value = ''; dcUser = '';
             showDcConnect(note);
+            dcLog('disconnected');
         }
         document.getElementById('connChange').addEventListener('click', () => {
             if (doceboCtx && !dcManual) { dcDisconnect('Disconnected. Click Connect to sign in again.'); dcConnectBtn.focus(); return; }
             showConnFields(); upUrl.focus();
         });
-        dcUseToken.addEventListener('click', () => { dcManual = true; upToken.value = ''; showConnFields(); upToken.focus(); });
+        dcUseToken.addEventListener('click', () => { dcManual = true; upToken.value = ''; showConnFields(); upToken.focus(); dcLog('switched to pasted token'); });
+        upToken.addEventListener('input', () => { if (doceboCtx) dcSyncLocks(); });
 
         // One click: Docebo signs the user in a small window and returns a token for this session only
         let dcPending = null;        // { state, win, poll }
@@ -4121,12 +4158,13 @@
             const w = Math.min(520, screen.availWidth || 520), h = Math.min(680, screen.availHeight || 680);
             const left = Math.max(0, ((screen.availWidth || w) - w) / 2), top = Math.max(0, ((screen.availHeight || h) - h) / 3);
             const win = window.open(url, 'doc2scormConnect', `popup,width=${w},height=${h},left=${Math.round(left)},top=${Math.round(top)}`);
-            if (!win) { dcNote.textContent = 'Your browser blocked the sign-in window. Allow pop-ups for this page, then click Connect again.'; return; }
+            dcLog('authorize → ' + doceboCtx.origin + '/oauth2/authorize · redirect ' + location.origin + location.pathname);
+            if (!win) { dcNote.textContent = 'Your browser blocked the sign-in window. Allow pop-ups for this page, then click Connect again.'; dcLog('pop-up blocked'); return; }
             dcFinish();
             dcConnectBtn.disabled = true; dcConnectBtn.textContent = 'Connecting…';
             dcNote.textContent = 'Finish signing in to Docebo in the window that opened.';
             dcPending = { state, win, poll: setInterval(() => {
-                if (dcPending && dcPending.win.closed) { dcFinish(); dcNote.textContent = 'The sign-in window closed before Docebo connected. Click Connect to try again.'; }
+                if (dcPending && dcPending.win.closed) { dcFinish(); dcNote.textContent = 'The sign-in window closed before Docebo connected. Click Connect to try again.'; dcLog('window closed with no reply'); }
             }, 600) };
         });
         window.addEventListener('message', async e => {
@@ -4134,24 +4172,75 @@
             const r = readOAuthReturn(e.data, dcPending.state);
             if (!r) return;
             dcFinish();
-            if (r.error) { dcNote.textContent = oauthErrorMessage(r); return; }
+            if (r.error) { dcNote.textContent = oauthErrorMessage(r); dcLog('reply: error ' + r.error); return; }
+            dcLog('reply: token received (expires in ' + r.expiresIn + 's)');
+            const auth = { headers: { Authorization: 'Bearer ' + r.token, Accept: 'application/json' } };
+            dcConnectBtn.disabled = true; dcConnectBtn.textContent = 'Checking…';
+            dcNote.textContent = 'Checking your Docebo permissions…';
+            // 1) Who is this? A plain user (learner) can't add training materials.
+            let level = '', name = '';
+            try {
+                const res = await fetch(doceboCtx.origin + '/manage/v1/user/session', auth);
+                const j = res.ok ? await res.json() : null;
+                const d = j && j.data;
+                if (d && typeof d.username === 'string') name = d.username.slice(0, 120);
+                if (d && typeof d.user_level === 'string') level = d.user_level;
+                dcLog('session: HTTP ' + res.status + (level ? ' · user_level ' + level : ''));
+            } catch (err) { dcLog('session: network error'); }
+            if (level === 'user') { dcConnectBtn.disabled = false; dcConnectBtn.textContent = 'Connect'; dcBlockUpload('user level'); return; }
+            // 2) Can this account see the Central Repository? Same read the folder picker does.
+            try {
+                const res = await fetch(doceboCtx.origin + folderChildrenPath('root', 1, ''), auth);
+                dcLog('repository check: HTTP ' + res.status);
+                if (res.status === 403) { dcConnectBtn.disabled = false; dcConnectBtn.textContent = 'Connect'; dcBlockUpload('no Central Repository access'); return; }
+            } catch (err) { dcLog('repository check: network error'); }   // unknown: don't block; uploads report their own errors
             upUrl.value = doceboCtx.origin;
             upToken.value = r.token;
             clearTimeout(dcExpiry);
-            dcExpiry = setTimeout(() => dcDisconnect('Your Docebo sign-in expired. Click Connect to continue.'), Math.max(60, r.expiresIn - 60) * 1000);
-            dcUser = '';
+            dcExpiry = setTimeout(() => { dcDisconnect('Your Docebo sign-in expired. Click Connect to continue.'); dcLog('token expired'); }, Math.max(60, r.expiresIn - 60) * 1000);
+            dcUser = name;
             markConnected(doceboCtx.origin);
-            try {
-                const res = await fetch(doceboCtx.origin + '/manage/v1/user/session', { headers: { Authorization: 'Bearer ' + r.token, Accept: 'application/json' } });
-                const j = res.ok ? await res.json() : null;
-                const name = j && j.data && typeof j.data.username === 'string' ? j.data.username : '';
-                if (name && upToken.value === r.token) { dcUser = name.slice(0, 120); markConnected(doceboCtx.origin); }
-            } catch (err) {}   // the name is a nice-to-have; uploads don't depend on it
+            dcLog('connected' + (name ? ' as ' + name : ''));
         });
         if (doceboCtx) {
             upUrl.value = doceboCtx.origin;
             showDcConnect();
+            setDeliveryMode('upload');     // inside Docebo, start on Upload
         }
+
+        // ---- Debug view: add &debug=1 to the page URL (the Docebo page setting). Shows how Connect sees this
+        // platform. Never shows tokens; the client ID is masked.
+        function dcRenderDebug() {
+            if (!DC_DEBUG) return;
+            let box = document.getElementById('dcDebug');
+            if (!box) {
+                box = document.createElement('div');
+                box.id = 'dcDebug';
+                box.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:99999;max-width:min(560px,calc(100vw - 24px));max-height:45vh;overflow:auto;background:#fff;color:#002B80;border:2px solid #7E2EE9;border-radius:12px;padding:10px 14px;font:12px/1.5 "IBM Plex Mono",ui-monospace,monospace;white-space:pre-wrap;box-shadow:0 6px 24px rgba(0,43,128,.18)';
+                document.body.appendChild(box);
+            }
+            let framed = true, anc = '';
+            try { framed = window.top !== window.self; } catch (e) {}
+            try { anc = location.ancestorOrigins && location.ancestorOrigins.length ? location.ancestorOrigins[0] : ''; } catch (e) {}
+            const qs = new URLSearchParams(location.search);
+            const cid = qs.get('client_id') || '';
+            const mask = v => v.length <= 4 ? '••••' : v.slice(0, 2) + '•'.repeat(Math.min(8, v.length - 4)) + v.slice(-2);
+            let ref = '';
+            try { ref = document.referrer ? new URL(document.referrer).origin : ''; } catch (e) {}
+            const lines = [
+                'Doc 2 Scorm · Connect debug',
+                'Inside a frame: ' + (framed ? 'yes' : 'no'),
+                'Parent origin: ' + (anc || 'not shared') + (ref && ref !== anc ? ' · referrer ' + ref : ''),
+                'client_id: ' + (cid ? mask(cid) + (DC_CLIENT_RE.test(cid) ? '' : ' (invalid characters)') : 'missing'),
+                'platform param: ' + (qs.get('platform') || 'none'),
+                'Connect: ' + (doceboCtx ? 'on · ' + doceboCtx.origin + (doceboCtx.fromParent ? ' (from parent)' : ' (from platform param)') : 'off · ' + (!cid ? 'no client_id' : 'no usable https platform')),
+                'Redirect URL to register: ' + location.origin + location.pathname,
+                'State: ' + (dcBlocked ? 'upload disabled for this account' : upToken.value.trim() ? 'connected' + (dcUser ? ' as ' + dcUser : '') : 'not connected'),
+            ].concat(dcLogLines.slice(-12));
+            box.textContent = lines.join('\n');
+        }
+        dcRenderDebug();
+
 
         function xmlEscape(str) {
             return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
