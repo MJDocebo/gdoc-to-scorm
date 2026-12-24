@@ -19,6 +19,26 @@
     <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Google+Sans+Code:ital,wght,MONO@0,300..800,1;1,300..800,1&family=Special+Gothic+Expanded+One&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
     
     <script>
+        // Docebo sign-in return: pass the result to the Doc 2 Scorm window that opened this one, then close
+        (function () {
+            var raw = (location.hash || '').replace(/^#/, '') || (location.search || '').replace(/^\?/, '');
+            if (!/(^|&)(access_token|error)=/.test(raw)) return;
+            var p = new URLSearchParams(raw);
+            try { history.replaceState(null, '', location.pathname); } catch (e) {}   // token out of the address bar and history
+            var msg = { type: 'doc2scorm-oauth', state: p.get('state') || '', access_token: p.get('access_token') || '', expires_in: p.get('expires_in') || '', error: p.get('error') || '', error_description: p.get('error_description') || '' };
+            var sent = false;
+            try { if (window.opener && window.opener !== window) { window.opener.postMessage(msg, location.origin); sent = true; } } catch (e) {}
+            document.documentElement.setAttribute('data-oauth-return', sent ? 'sent' : 'lost');
+            if (sent) setTimeout(function () { window.close(); }, 50);
+        })();
+    </script>
+    <style>
+        html[data-oauth-return] body > * { display: none !important; }
+        html[data-oauth-return] body::before { display: block; max-width: 420px; margin: 18vh auto 0; padding: 0 24px; font: 16px/1.5 Figtree, system-ui, sans-serif; color: #002B80; text-align: center; }
+        html[data-oauth-return="sent"] body::before { content: "You’re connected. You can close this window."; }
+        html[data-oauth-return="lost"] body::before { content: "Docebo signed you in, but this window lost track of Doc 2 Scorm. Close it, then click Connect again."; }
+    </style>
+    <script>
         tailwind.config = {
             theme: {
                 extend: {
@@ -526,9 +546,15 @@
                     <div class="reveal-inner">
                         <div id="uploadFields" class="space-y-3 pb-4" inert>
                             <p class="text-xs text-slate-500 leading-relaxed">Adds each package to your Central Repository as a training material.<span class="info-tip"><button type="button" class="info-tip-btn" aria-label="About uploading" aria-describedby="tipUpload"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></button><span role="tooltip" id="tipUpload" class="info-tip-body">Each material is named as shown in the Documents list. Your platform needs the <code>NEW-UPLOAD-FLOW-V2</code>, <code>TMREPO-NEW-API</code>, and <code>SCORM-UPLOAD-FLOW-V2</code> toggles turned on. The platform URL and folder are remembered on this computer. The token isn’t.</span></span></p>
+                            <div id="dcConnect" class="hidden items-center gap-3 p-3 rounded-xl border border-docebo-stone bg-white">
+                                <svg class="w-5 h-5 flex-none text-docebo-violet" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.8 10.2a4 4 0 010 5.6l-3 3a4 4 0 01-5.6-5.6l1.5-1.5m3.5-1.5a4 4 0 010-5.6l3-3a4 4 0 015.6 5.6l-1.5 1.5"/></svg>
+                                <span class="min-w-0 text-sm"><span id="dcHost" class="block font-semibold text-docebo-navy truncate"></span><span id="dcNote" class="block text-xs text-slate-500" role="status" aria-live="polite">Connect to upload with your Docebo account.</span></span>
+                                <button type="button" id="dcConnectBtn" class="ml-auto shrink-0 text-white bg-docebo-violet hover:bg-docebo-navy rounded-lg font-cta text-xs px-3.5 py-2 transition-colors disabled:opacity-60 disabled:cursor-wait">Connect</button>
+                            </div>
+                            <button type="button" id="dcUseToken" class="hidden text-xs font-semibold text-docebo-violet hover:text-docebo-navy">Paste a token instead</button>
                             <div id="connSummary" class="hidden items-center gap-3 p-3 rounded-xl border border-docebo-stone bg-white">
                                 <span class="w-2 h-2 rounded-full bg-docebo-green shrink-0" style="box-shadow:0 0 0 3px #DFFEE6" aria-hidden="true"></span>
-                                <span class="min-w-0 text-sm"><span id="connHost" class="block font-semibold text-docebo-navy truncate"></span><span class="block text-xs text-slate-500">Connected · token kept until you close this tab</span></span>
+                                <span class="min-w-0 text-sm"><span id="connHost" class="block font-semibold text-docebo-navy truncate"></span><span id="connNote" class="block text-xs text-slate-500">Connected · token kept until you close this tab</span></span>
                                 <button type="button" id="connChange" class="ml-auto text-sm font-semibold text-docebo-violet hover:text-docebo-navy">Change</button>
                             </div>
                             <div id="connFields" class="space-y-3">
@@ -3057,12 +3083,12 @@
             try {
                 const origin = normalizePlatformUrl(upUrl.value);
                 const token = (upToken.value || '').trim().replace(/^bearer\s+/i, '');
-                if (!token) throw new Error('Paste an access token first, so the converter can list your folders.');
+                if (!token) throw new Error(typeof doceboCtx !== 'undefined' && doceboCtx && !dcManual ? 'Click Connect first, so the converter can list your folders.' : 'Paste an access token first, so the converter can list your folders.');
                 ctx = { origin, token };
             } catch (err) {
                 showError(err.message, 'deliver');
                 if (typeof showConnFields === 'function') showConnFields();
-                (upUrl.value.trim() ? upToken : upUrl).focus();
+                if (doceboCtx && !dcManual) dcConnectBtn.focus(); else (upUrl.value.trim() ? upToken : upUrl).focus();
                 return;
             }
             folderTreeCtx = ctx;
@@ -3136,7 +3162,7 @@
         function readUploadForm() {
             const origin = normalizePlatformUrl(upUrl.value);
             const token = (upToken.value || '').trim().replace(/^bearer\s+/i, '');
-            if (!token) throw new Error('Paste an access token.');
+            if (!token) throw new Error(typeof doceboCtx !== 'undefined' && doceboCtx && !dcManual ? 'Click Connect to sign in to Docebo first.' : 'Paste an access token.');
             if (/\s/.test(token)) throw new Error('The access token shouldn’t contain spaces. Paste only the token value.');
             const folderRaw = (upFolder.value || '').trim();
             if (typeof folderPick !== 'undefined' && folderPick.mode === 'pick' && folderPick.root) {
@@ -3328,12 +3354,14 @@
             if (!res.ok) {
                 const apiMsg = json && (json.message || (Array.isArray(json.errors) && json.errors[0] && (json.errors[0].message || json.errors[0])) || json.error_description || json.error);
                 let msg;
-                if (res.status === 401) msg = 'The access token was rejected. It may be expired or copied incorrectly.';
+                if (res.status === 401) msg = typeof doceboCtx !== 'undefined' && doceboCtx && !dcManual ? 'Your Docebo sign-in expired or was rejected. Click Connect, then try again.' : 'The access token was rejected. It may be expired or copied incorrectly.';
                 else if (res.status === 403) msg = 'The token’s user doesn’t have permission for this. Check their Central Repository permissions.';
                 else if (res.status === 404) msg = 'The platform didn’t recognize this request. Check that the NEW-UPLOAD-FLOW-V2, TMREPO-NEW-API, and SCORM-UPLOAD-FLOW-V2 toggles are on.';
                 else msg = `The platform returned an error (HTTP ${res.status}).`;
                 if (apiMsg && typeof apiMsg === 'string') msg += ' Platform message: “' + apiMsg.slice(0, 300) + '”';
-                throw new UploadError(msg, step, [401, 403, 404].includes(res.status));
+                const err = new UploadError(msg, step, [401, 403, 404].includes(res.status));
+                err.status = res.status;
+                throw err;
             }
             return json || {};
         }
@@ -3519,7 +3547,11 @@
                         notUploaded.push({ doc, pkg });
                         row.set('error', e.message);
                         lastStepError = { step, message: e.message };
-                        if (e.fatal) { fatal = e; if (step === 0) showConnFields(); }
+                        if (e.fatal) {
+                            fatal = e;
+                            if (e.status === 401 && doceboCtx && !dcManual) dcDisconnect('Your Docebo sign-in ended. Click Connect, then upload again.');
+                            else if (step === 0) showConnFields();
+                        }
                     }
                     if (multi) uploadSteps.innerHTML = '';
                 }
@@ -3897,7 +3929,7 @@
             setLinksNewTab(pkg.linksNewTab !== false);
             setZoomControls(pkg.zoomControls === true);
             const del = data.delivery || {};
-            if (typeof del.platformUrl === 'string') upUrl.value = del.platformUrl.slice(0, 300);
+            if (typeof del.platformUrl === 'string' && !doceboCtx) upUrl.value = del.platformUrl.slice(0, 300);
             if (typeof del.folderId === 'string' || typeof del.folderId === 'number') upFolder.value = /^\d+$/.test(String(del.folderId)) ? String(del.folderId) : '';
             folderPick.root = del.folderId === 'root';
             folderPick.name = folderPick.root ? 'Central Repository (top level)' : upFolder.value && typeof del.folderName === 'string' ? del.folderName.slice(0, 200) : '';
@@ -3917,7 +3949,7 @@
             applyRules(null);
             setLinksNewTab(true);
             setZoomControls(false);
-            upUrl.value = ''; upFolder.value = ''; upToken.value = '';
+            upUrl.value = doceboCtx ? doceboCtx.origin : ''; upFolder.value = ''; if (!doceboCtx || dcManual) upToken.value = '';
             folderPick.name = ''; folderPick.path = ''; folderPick.root = false; renderFolderField(); setFolderMode('pick', false, true);
             try { localStorage.removeItem(UPLOAD_PREFS_KEY); } catch (e) {}
             setDeliveryMode('download');
@@ -3979,19 +4011,147 @@
         zoomControlsBox.checked = packageOptions.zoomControls;
         zoomControlsBox.addEventListener('change', () => setZoomControls(zoomControlsBox.checked));
 
+        // ---- Docebo connect helpers ----
+        // Inside a Docebo external link page (URL has ?client_id=…), sign in with the OAuth2 implicit grant:
+        // no client secret, nothing typed. The platform comes from the parent page, or ?platform= as a fallback.
+        const DC_CLIENT_RE = /^[A-Za-z0-9._~-]{1,100}$/;
+        function dcOrigin(v) {
+            if (!v) return '';
+            let t = String(v).trim();
+            if (!/^[a-z]+:\/\//i.test(t)) t = 'https://' + t;
+            try {
+                const u = new URL(t);
+                return u.protocol === 'https:' && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(u.hostname) ? u.origin : '';
+            } catch (e) { return ''; }
+        }
+        function doceboHostContext(search, ancestorOrigin, referrer, framed) {
+            const qs = new URLSearchParams(search || '');
+            const clientId = (qs.get('client_id') || '').trim();
+            if (!DC_CLIENT_RE.test(clientId)) return null;
+            const parent = framed ? (dcOrigin(ancestorOrigin) || dcOrigin(referrer)) : '';
+            const origin = parent || dcOrigin(qs.get('platform'));
+            return origin ? { origin, clientId, fromParent: !!parent } : null;
+        }
+        function buildAuthorizeUrl(ctx, redirectUri, state) {
+            return ctx.origin + '/oauth2/authorize?' + new URLSearchParams({ response_type: 'token', client_id: ctx.clientId, redirect_uri: redirectUri, scope: 'api', state }).toString();
+        }
+        function readOAuthReturn(data, expectedState) {
+            if (!data || typeof data !== 'object' || data.type !== 'doc2scorm-oauth') return null;   // not ours
+            if (!expectedState || data.state !== expectedState) return { error: 'state' };
+            if (data.error) return { error: String(data.error).slice(0, 100), description: String(data.error_description || '').slice(0, 300) };
+            const token = String(data.access_token || '');
+            if (!/^[A-Za-z0-9._~+\/=-]{10,4096}$/.test(token)) return { error: 'token' };
+            const secs = parseInt(data.expires_in, 10);
+            return { token, expiresIn: secs > 0 && secs < 1e7 ? secs : 3600 };
+        }
+        function oauthErrorMessage(r) {
+            if (r.error === 'access_denied') return 'Docebo didn’t connect because access wasn’t allowed.';
+            if (r.error === 'state' || r.error === 'token') return 'Docebo’s reply couldn’t be verified. Click Connect again.';
+            return 'Docebo didn’t connect (' + r.error + (r.description ? ': ' + r.description : '') + ').';
+        }
+        // ---- end Docebo connect helpers ----
+
         // ---- Connection summary: collapse URL + token after a successful upload ----
         const connSummary = document.getElementById('connSummary');
         const connFields = document.getElementById('connFields');
-        function markConnected(origin) {
-            document.getElementById('connHost').textContent = new URL(origin).host;
-            connSummary.classList.remove('hidden'); connSummary.classList.add('flex');
+        const dcCard = document.getElementById('dcConnect');
+        const dcNote = document.getElementById('dcNote');
+        const dcConnectBtn = document.getElementById('dcConnectBtn');
+        const dcUseToken = document.getElementById('dcUseToken');
+        const connNote = document.getElementById('connNote');
+        const doceboCtx = (() => {
+            let framed = true;
+            try { framed = window.top !== window.self; } catch (e) {}
+            const anc = location.ancestorOrigins && location.ancestorOrigins.length ? location.ancestorOrigins[0] : '';
+            return doceboHostContext(location.search, anc, document.referrer, framed);
+        })();
+        let dcManual = false;        // the user chose to paste a token instead
+        let dcUser = '';
+        let dcExpiry = null;
+        function hideAllConn() {
+            [connSummary, dcCard].forEach(el => { el.classList.add('hidden'); el.classList.remove('flex'); });
             connFields.classList.add('hidden');
+            dcUseToken.classList.add('hidden');
+        }
+        function markConnected(origin) {
+            hideAllConn();
+            document.getElementById('connHost').textContent = new URL(origin).host;
+            connNote.textContent = doceboCtx && !dcManual ? (dcUser ? `Connected as ${dcUser} · until you close this page` : 'Connected · until you close this page') : 'Connected · token kept until you close this tab';
+            document.getElementById('connChange').textContent = doceboCtx && !dcManual ? 'Disconnect' : 'Change';
+            connSummary.classList.remove('hidden'); connSummary.classList.add('flex');
+        }
+        function showDcConnect(note) {
+            hideAllConn();
+            document.getElementById('dcHost').textContent = new URL(doceboCtx.origin).host;
+            dcNote.textContent = note || 'Connect to upload with your Docebo account.';
+            dcConnectBtn.disabled = false; dcConnectBtn.textContent = 'Connect';
+            dcCard.classList.remove('hidden'); dcCard.classList.add('flex');
+            dcUseToken.classList.remove('hidden');
         }
         function showConnFields() {
-            connSummary.classList.add('hidden'); connSummary.classList.remove('flex');
+            if (doceboCtx && !dcManual) { if (upToken.value.trim()) markConnected(doceboCtx.origin); else showDcConnect(); return; }
+            hideAllConn();
             connFields.classList.remove('hidden');
         }
-        document.getElementById('connChange').addEventListener('click', () => { showConnFields(); upUrl.focus(); });
+        function dcDisconnect(note) {
+            clearTimeout(dcExpiry); dcExpiry = null;
+            upToken.value = ''; dcUser = '';
+            showDcConnect(note);
+        }
+        document.getElementById('connChange').addEventListener('click', () => {
+            if (doceboCtx && !dcManual) { dcDisconnect('Disconnected. Click Connect to sign in again.'); dcConnectBtn.focus(); return; }
+            showConnFields(); upUrl.focus();
+        });
+        dcUseToken.addEventListener('click', () => { dcManual = true; upToken.value = ''; showConnFields(); upToken.focus(); });
+
+        // One click: Docebo signs the user in a small window and returns a token for this session only
+        let dcPending = null;        // { state, win, poll }
+        function dcFinish() {
+            if (!dcPending) return;
+            clearInterval(dcPending.poll);
+            dcPending = null;
+            dcConnectBtn.disabled = false; dcConnectBtn.textContent = 'Connect';
+        }
+        dcConnectBtn.addEventListener('click', () => {
+            if (!doceboCtx) return;
+            document.getElementById('deliverError').classList.add('hidden');
+            const bytes = crypto.getRandomValues(new Uint8Array(16));
+            const state = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+            const url = buildAuthorizeUrl(doceboCtx, location.origin + location.pathname, state);
+            const w = Math.min(520, screen.availWidth || 520), h = Math.min(680, screen.availHeight || 680);
+            const left = Math.max(0, ((screen.availWidth || w) - w) / 2), top = Math.max(0, ((screen.availHeight || h) - h) / 3);
+            const win = window.open(url, 'doc2scormConnect', `popup,width=${w},height=${h},left=${Math.round(left)},top=${Math.round(top)}`);
+            if (!win) { dcNote.textContent = 'Your browser blocked the sign-in window. Allow pop-ups for this page, then click Connect again.'; return; }
+            dcFinish();
+            dcConnectBtn.disabled = true; dcConnectBtn.textContent = 'Connecting…';
+            dcNote.textContent = 'Finish signing in to Docebo in the window that opened.';
+            dcPending = { state, win, poll: setInterval(() => {
+                if (dcPending && dcPending.win.closed) { dcFinish(); dcNote.textContent = 'The sign-in window closed before Docebo connected. Click Connect to try again.'; }
+            }, 600) };
+        });
+        window.addEventListener('message', async e => {
+            if (e.origin !== location.origin || !dcPending) return;
+            const r = readOAuthReturn(e.data, dcPending.state);
+            if (!r) return;
+            dcFinish();
+            if (r.error) { dcNote.textContent = oauthErrorMessage(r); return; }
+            upUrl.value = doceboCtx.origin;
+            upToken.value = r.token;
+            clearTimeout(dcExpiry);
+            dcExpiry = setTimeout(() => dcDisconnect('Your Docebo sign-in expired. Click Connect to continue.'), Math.max(60, r.expiresIn - 60) * 1000);
+            dcUser = '';
+            markConnected(doceboCtx.origin);
+            try {
+                const res = await fetch(doceboCtx.origin + '/manage/v1/user/session', { headers: { Authorization: 'Bearer ' + r.token, Accept: 'application/json' } });
+                const j = res.ok ? await res.json() : null;
+                const name = j && j.data && typeof j.data.username === 'string' ? j.data.username : '';
+                if (name && upToken.value === r.token) { dcUser = name.slice(0, 120); markConnected(doceboCtx.origin); }
+            } catch (err) {}   // the name is a nice-to-have; uploads don't depend on it
+        });
+        if (doceboCtx) {
+            upUrl.value = doceboCtx.origin;
+            showDcConnect();
+        }
 
         function xmlEscape(str) {
             return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
@@ -4835,40 +4995,6 @@ ${buildWrapperHtml(wrapperTheme)}
 
         document.getElementById('tourBtn').addEventListener('click', startTour);
 
-        // ---- Docebo iframe diagnostic: add ?debug=1 to the page URL. Lists what the hosting page sends (values masked). ----
-        (function () {
-            const qs = new URLSearchParams(location.search);
-            if (qs.get('debug') !== '1') return;
-            const mask = v => {
-                const t = typeof v === 'string' ? v : JSON.stringify(v);
-                if (t == null) return String(t);
-                return t.length <= 8 ? t : t.slice(0, 4) + '… (' + t.length + ' chars)';
-            };
-            const lines = [];
-            const framed = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();
-            lines.push('Inside a frame: ' + (framed ? 'yes' : 'no'));
-            lines.push('Parent origin: ' + ((location.ancestorOrigins && location.ancestorOrigins[0]) || document.referrer || 'not shared'));
-            lines.push('Address: ' + location.origin + location.pathname);
-            qs.forEach((v, k) => lines.push('URL parameter  ' + k + ' = ' + mask(v)));
-            new URLSearchParams(location.hash.replace(/^#/, '')).forEach((v, k) => lines.push('URL fragment   ' + k + ' = ' + mask(v)));
-            const panel = document.createElement('pre');
-            panel.setAttribute('aria-label', 'Docebo diagnostic');
-            panel.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147483647;max-width:min(560px,calc(100vw - 24px));max-height:45vh;overflow:auto;margin:0;padding:10px 12px;background:#fff;color:#002B80;border:2px solid #7E2EE9;border-radius:8px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;box-shadow:0 4px 16px rgba(0,0,0,.15)';
-            const render = () => { panel.textContent = 'Doc 2 Scorm · what Docebo sent\n' + lines.join('\n'); };
-            window.addEventListener('message', e => {
-                let d = e.data;
-                if (d && d.scwTest) return;                       // our own test player
-                if (typeof d === 'string') { try { d = JSON.parse(d); } catch (x) {} }
-                const desc = d && typeof d === 'object' && !Array.isArray(d)
-                    ? Object.keys(d).map(k => k + '=' + mask(d[k])).join(', ')
-                    : mask(d);
-                lines.push('Message from ' + (e.origin || 'unknown') + ': ' + desc);
-                render();
-            });
-            setTimeout(() => { lines.push('(listening for messages; nothing else arrives after this is fine)'); render(); }, 8000);
-            render();
-            document.body.appendChild(panel);
-        })();
     </script>
 </body>
 </html>
